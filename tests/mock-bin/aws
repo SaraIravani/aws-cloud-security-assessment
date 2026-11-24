@@ -1,0 +1,101 @@
+
+#!/usr/bin/env bash
+
+SERVICE_ACTION="$1 $2"
+
+case "$SERVICE_ACTION" in
+
+    "cloudtrail list-trails")
+        cat <<'JSON'
+{
+  "Trails": [
+    {
+      "Name": "mock-security-trail",
+      "TrailARN": "arn:aws:cloudtrail:ca-central-1:123456789012:trail/mock-security-trail",
+      "HomeRegion": "ca-central-1"
+    },
+    {
+      "Name": "mock-application-trail",
+      "TrailARN": "arn:aws:cloudtrail:us-east-1:123456789012:trail/mock-application-trail",
+      "HomeRegion": "us-east-1"
+    }
+  ]
+}
+JSON
+        ;;
+
+    "cloudtrail describe-trails")
+        cat <<'JSON'
+{
+  "trailList": [
+    {
+      "Name": "mock-security-trail",
+      "TrailARN": "arn:aws:cloudtrail:ca-central-1:123456789012:trail/mock-security-trail",
+      "HomeRegion": "ca-central-1",
+      "IsMultiRegionTrail": false,
+      "S3BucketName": "mock-security-logs",
+      "LogFileValidationEnabled": true,
+      "KmsKeyId": "arn:aws:kms:ca-central-1:123456789012:key/mock-security-key"
+    },
+    {
+      "Name": "mock-application-trail",
+      "TrailARN": "arn:aws:cloudtrail:us-east-1:123456789012:trail/mock-application-trail",
+      "HomeRegion": "us-east-1",
+      "IsMultiRegionTrail": true,
+      "S3BucketName": "mock-application-logs",
+      "LogFileValidationEnabled": true,
+      "KmsKeyId": "arn:aws:kms:us-east-1:123456789012:key/mock-application-key"
+    }
+  ]
+}
+JSON
+        ;;
+
+    "cloudtrail get-trail-status")
+        TRAIL_ARN=""
+
+        while [[ $# -gt 0 ]]; do
+            if [[ "$1" == "--name" ]]; then
+                TRAIL_ARN="$2"
+                shift 2
+            else
+                shift
+            fi
+        done
+
+        case "$TRAIL_ARN" in
+
+            *mock-security-trail)
+                cat <<'JSON'
+{
+  "IsLogging": true,
+  "LatestDeliveryTime": "2026-11-24T09:00:00Z",
+  "LatestDeliveryError": ""
+}
+JSON
+                ;;
+
+            *mock-application-trail)
+                cat <<'JSON'
+{
+  "IsLogging": false,
+  "LatestDeliveryTime": "2026-11-23T18:00:00Z",
+  "LatestDeliveryError": "Logging is stopped"
+}
+JSON
+                ;;
+
+            *)
+                echo "Mock AWS CLI: unknown trail: $TRAIL_ARN" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+
+    *)
+        echo "Mock AWS CLI: unsupported command: $*" >&2
+        exit 1
+        ;;
+
+esac
+

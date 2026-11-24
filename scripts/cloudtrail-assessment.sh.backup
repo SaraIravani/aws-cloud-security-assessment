@@ -1,0 +1,221 @@
+
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+OUTPUT_DIR="evidence/cloudtrail/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$OUTPUT_DIR"
+
+PASS_COUNT=0
+FINDING_COUNT=0
+INFO_COUNT=0
+ERROR_COUNT=0
+
+echo "=========================================="
+echo " AWS CloudTrail Security Assessment"
+echo "=========================================="
+echo "Evidence directory: $OUTPUT_DIR"
+echo
+
+if ! command -v aws >/dev/null 2>&1; then
+    echo "ERROR: AWS CLI is not installed."
+    exit 1
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+    echo "ERROR: jq is not installed."
+    exit 1
+fi
+
+record_result() {
+    local status="$1"
+    local message="$2"
+
+    case "$status" in
+        PASS)
+            ((PASS_COUNT+=1))
+            ;;
+        FINDING)
+            ((FINDING_COUNT+=1))
+            ;;
+        INFO)
+            ((INFO_COUNT+=1))
+            ;;
+        ERROR)
+            ((ERROR_COUNT+=1))
+            ;;
+    esac
+
+    printf "[%s] %s\n" "$status" "$message"
+}
+
+run_aws_check() {
+    local output_file="$1"
+    local description="$2"
+    shift 2
+
+    if aws "$@" --output json > "$output_file" 2>"${output_file%.json}.error"; then
+        record_result "INFO" "$description - API request completed"
+        return 0
+    else
+        record_result "ERROR" "$description - API request failed; check error file"
+        return 1
+    fi
+}
+
+echo "[1/5] Checking AWS account identity..."
+
+if ! run_aws_check \
+    "$OUTPUT_DIR/account-identity.json" \
+    "AWS account identity" \
+    sts get-caller-identity; then
+    echo "Assessment cannot continue without AWS identity."
+    exit 1
+fi
+
+echo
+echo "[2/5] Discovering CloudTrail trails..."
+
+if ! run_aws_check \
+    "$OUTPUT_DIR/trails.json" \
+    "CloudTrail trail discovery" \
+    cloudtrail list-trails; then
+    echo "Unable to discover trails. Check AWS permissions."
+    exit 1
+fi
+
+TRAIL_COUNT=$(jq '.Trails | length' "$OUTPUT_DIR/trails.json")
+
+if [[ "$TRAIL_COUNT" -eq 0 ]]; then
+    record_result "FINDING" "No CloudTrail trails found in the configured AWS region."
+fi
+
+echo "Discovered trails: $TRAIL_COUNT"
+
+echo
+echo "[3/5] Inspecting trail configurations..."
+
+INDEX=0
+
+while IFS= read -r TRAIL; do
+
+    TRAIL_NAME=$(jq -r '.Name // "unknown"' <<< "$TRAIL")
+    TRAIL_ARN=$(jq -r '.TrailARN // empty' <<< "$TRAIL")
+
+    ((INDEX+=1))
+
+    SAFE_NAME=$(printf '%s' "$TRAIL_NAME" | tr -cs 'A-Za-z0-9._-' '_')
+    PREFIX="$OUTPUT_DIR/${INDEX}-${SAFE_NAME}"
+
+    echo
+    echo "Inspecting trail: $TRAIL_NAME"
+
+    # Multi-region configuration
+    IS_MULTI_REGION=$(jq -r '.IsMultiRegionTrail // false' <<< "$TRAIL")
+
+    if [[ "$IS_MULTI_REGION" == "true" ]]; then
+        record_result "PASS" "$TRAIL_NAME: Multi-region trail is enabled"
+    else
+        record_result "FINDING" "$TRAIL_NAME: Multi-region trail is not enabled"
+    fi
+
+    # Log file validation
+    LOG_VALIDATION=$(jq -r '.LogFileValidationEnabled // false' <<< "$TRAIL")
+
+    if [[ "$LOG_VALIDATION" == "true" ]]; then
+        record_result "PASS" "$TRAIL_NAME: Log file validation is enabled"
+    else
+        record_result "FINDING" "$TRAIL_NAME: Log file validation is disabled"
+    fi
+
+    # S3 destination
+    S3_BUCKET=$(jq -r '.S3BucketName // empty' <<< "$TRAIL")
+
+    if [[ -n "$S3_BUCKET" ]]; then
+        record_result "PASS" "$TRAIL_NAME: S3 log destination is configured"
+    else
+        record_result "FINDING" "$TRAIL_NAME: S3 log destination is missing"
+    fi
+
+    # KMS encryption
+    KMS_KEY=$(jq -r '.KmsKeyId // empty' <<< "$TRAIL")
+
+    if [[ -n "$KMS_KEY" ]]; then
+        record_result "INFO" "$TRAIL_NAME: KMS encryption key is configured"
+    else
+        record_result "INFO" "$TRAIL_NAME: No KMS key configured; review encryption requirements"
+    fi
+
+    # Save trail status
+    if run_aws_check \
+        "${PREFIX}-status.json" \
+        "$TRAIL_NAME logging status" \
+        cloudtrail get-trail-status \
+        --name "$TRAIL_ARN"; then
+
+        IS_LOGGING=$(jq -r '.IsLogging // false' "${PREFIX}-status.json")
+
+        if [[ "$IS_LOGGING" == "true" ]]; then
+            record_result "PASS" "$TRAIL_NAME: Logging is active"
+        else
+            record_result "FINDING" "$TRAIL_NAME: Logging is not active"
+        fi
+    fi
+
+    # Save event selectors
+    if run_aws_check \
+        "${PREFIX}-event-selectors.json" \
+        "$TRAIL_NAME event selectors" \
+        cloudtrail get-event-selectors \
+        --trail-name "$TRAIL_ARN"; then
+
+        MANAGEMENT_EVENTS=$(jq -r '
+            if (.EventSelectors | length) > 0 then
+                any(.EventSelectors[];
+                    .IncludeManagementEvents == true)
+            elif (.AdvancedEventSelectors | length) > 0 then
+                any(.AdvancedEventSelectors[];
+                    any(.[]?;
+                        .Field == "eventCategory"
+                        and ((.Equals // []) | index("Management")) != null
+                    )
+                )
+            else
+                false
+            end
+        ' "${PREFIX}-event-selectors.json")
+
+        if [[ "$MANAGEMENT_EVENTS" == "true" ]]; then
+            record_result "PASS" "$TRAIL_NAME: Management events are included"
+        else
+            record_result "FINDING" "$TRAIL_NAME: Management events are not included or could not be confirmed"
+        fi
+    fi
+
+done < <(jq -c '.Trails[]' "$OUTPUT_DIR/trails.json")
+
+echo
+echo "[4/5] Saving assessment metadata..."
+
+{
+    echo "Assessment: AWS CloudTrail Security Assessment"
+    echo "Timestamp (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "AWS Region: ${AWS_REGION:-${AWS_DEFAULT_REGION:-Not explicitly set}}"
+    echo "Discovered Trails: $TRAIL_COUNT"
+} > "$OUTPUT_DIR/assessment-summary.txt"
+
+echo
+echo "[5/5] Assessment completed."
+
+echo
+echo "=========================================="
+echo " Assessment Summary"
+echo "=========================================="
+echo "PASS:     $PASS_COUNT"
+echo "FINDING:  $FINDING_COUNT"
+echo "INFO:     $INFO_COUNT"
+echo "ERROR:    $ERROR_COUNT"
+echo
+echo "Evidence saved in: $OUTPUT_DIR"
+echo "=========================================="
+
