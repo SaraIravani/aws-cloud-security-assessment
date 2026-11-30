@@ -210,13 +210,56 @@ done < <(
     jq -r '.trailList[] | [.TrailARN, .Name] | @tsv' \
         "$OUTPUT_DIR/trail-details.json"
 )
+
+
+# ==================================================
+# STEP 6: LOG FILE VALIDATION ASSESSMENT
+# CATEGORY: LOG INTEGRITY
+# PURPOSE: Verify whether CloudTrail log file
+#          validation is enabled for each trail.
+# EVIDENCE: trail-details.json
+# AWS API: cloudtrail describe-trails
+# ==================================================
+
+echo
+echo "[6] LOG FILE VALIDATION ASSESSMENT"
+echo "Checking CloudTrail log file validation..."
+
+printf "%-28s %-25s\n" \
+    "TRAIL NAME" "LOG FILE VALIDATION"
+
+printf "%-28s %-25s\n" \
+    "----------------------------" \
+    "-------------------------"
+
+jq -r '
+    .trailList[] |
+    [
+        .Name,
+        (
+            if .LogFileValidationEnabled == true then
+                "Enabled"
+            else
+                "Disabled"
+            end
+        )
+    ] |
+    @tsv
+' "$OUTPUT_DIR/trail-details.json" |
+while IFS=$'\t' read -r trail_name validation_status; do
+
+    printf "%-28s %-25s\n" \
+        "$trail_name" "$validation_status"
+
+done
+
 # ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-5 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-6 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
