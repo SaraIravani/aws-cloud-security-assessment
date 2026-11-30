@@ -74,7 +74,6 @@ JSON
 }
 JSON
                 ;;
-
             *mock-application-trail)
                 cat <<'JSON'
 {
@@ -92,10 +91,61 @@ JSON
         esac
         ;;
 
+    "cloudtrail get-event-selectors")
+        TRAIL_ARN=""
+
+        while [[ $# -gt 0 ]]; do
+            if [[ "$1" == "--trail-name" ]]; then
+                TRAIL_ARN="$2"
+                shift 2
+            else
+                shift
+            fi
+        done
+
+        case "$TRAIL_ARN" in
+
+            *mock-security-trail)
+                cat <<'JSON'
+{
+  "TrailARN": "arn:aws:cloudtrail:ca-central-1:123456789012:trail/mock-security-trail",
+  "EventSelectors": [
+    {
+      "ReadWriteType": "All",
+      "IncludeManagementEvents": true,
+      "DataResources": [],
+      "ExcludeManagementEventSources": []
+    }
+  ]
+}
+JSON
+                ;;
+
+            *mock-application-trail)
+                cat <<'JSON'
+{
+  "TrailARN": "arn:aws:cloudtrail:us-east-1:123456789012:trail/mock-application-trail",
+  "EventSelectors": [
+    {
+      "ReadWriteType": "All",
+      "IncludeManagementEvents": false,
+      "DataResources": [],
+      "ExcludeManagementEventSources": []
+    }
+  ]
+}
+JSON
+                ;;
+
+            *)
+                echo "Mock AWS CLI: unknown trail: $TRAIL_ARN" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+
     *)
         echo "Mock AWS CLI: unsupported command: $*" >&2
         exit 1
         ;;
-
 esac
-

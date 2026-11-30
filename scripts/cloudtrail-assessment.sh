@@ -1,10 +1,11 @@
+
 #!/usr/bin/env bash
 
 set -uo pipefail
 
-# ==========================================
-# AWS CloudTrail Security Assessment
-# ==========================================
+# ==================================================
+# AWS CLOUDTRAIL SECURITY ASSESSMENT
+# ==================================================
 
 REGION="${AWS_REGION:-ca-central-1}"
 
@@ -19,6 +20,15 @@ echo "=========================================="
 echo "AWS Region: $REGION"
 echo "Assessment Time: $(date -u +"%Y-%m-%d %H:%M:%S UTC")"
 
+
+# ==================================================
+# STEP 1: TRAIL DISCOVERY
+# CATEGORY: RESOURCE DISCOVERY
+# PURPOSE: Identify CloudTrail trails.
+# EVIDENCE: trails.json
+# AWS API: cloudtrail list-trails
+# ==================================================
+
 echo
 echo "[1] TRAIL DISCOVERY"
 echo "Discovering CloudTrail trails..."
@@ -26,7 +36,17 @@ echo "Discovering CloudTrail trails..."
 aws cloudtrail list-trails \
     --region "$REGION" \
     --output json \
-    > "$OUTPUT_DIR/trails.json"
+    > "$OUTPUT_DIR/trails.json" || exit 1
+
+
+# ==================================================
+# STEP 2: TRAIL CONFIGURATION
+# CATEGORY: CONFIGURATION COLLECTION
+# PURPOSE: Retrieve trail configuration details.
+# EVIDENCE: trail-details.json
+# AWS API: cloudtrail describe-trails
+# ==================================================
+
 echo
 echo "[2] TRAIL CONFIGURATION"
 echo "Retrieving CloudTrail configuration details..."
@@ -44,9 +64,19 @@ aws cloudtrail describe-trails \
     --trail-name-list "${TRAIL_ARNS[@]}" \
     --region "$REGION" \
     --output json \
-    > "$OUTPUT_DIR/trail-details.json"
+    > "$OUTPUT_DIR/trail-details.json" || exit 1
 
 echo "Trail configuration saved."
+
+
+# ==================================================
+# STEP 3: CLOUDTRAIL INVENTORY REPORT
+# CATEGORY: RESOURCE INVENTORY
+# PURPOSE: Review trail names, home regions,
+#          and multi-region configuration.
+# EVIDENCE: trail-details.json
+# ==================================================
+
 echo
 echo "[3] CLOUDTRAIL INVENTORY REPORT"
 
@@ -71,17 +101,28 @@ while IFS=$'\t' read -r name region multi_region; do
     printf "%-28s %-18s %-15s\n" \
         "$name" "$region" "$multi_region"
 done
+
+
+# ==================================================
+# STEP 4: CLOUDTRAIL LOGGING STATUS
+# CATEGORY: LOGGING MONITORING
+# PURPOSE: Verify whether each trail is logging
+#          and review its latest delivery timestamp.
+# EVIDENCE: <trail-name>-status.json
+# AWS API: cloudtrail get-trail-status
+# ==================================================
+
 echo
 echo "[4] CLOUDTRAIL LOGGING STATUS"
 echo "Checking logging status for each trail..."
 
-printf "%-28s %-18s %-15s\n" \
+printf "%-28s %-18s %-25s\n" \
     "TRAIL NAME" "LOGGING STATUS" "LAST DELIVERY"
 
-printf "%-28s %-18s %-15s\n" \
+printf "%-28s %-18s %-25s\n" \
     "----------------------------" \
     "------------------" \
-    "---------------"
+    "-------------------------"
 
 while IFS=$'\t' read -r trail_arn trail_name; do
 
@@ -104,10 +145,23 @@ while IFS=$'\t' read -r trail_arn trail_name; do
         LOGGING_STATUS="Inactive"
     fi
 
-    printf "%-28s %-18s %-15s\n" \
+    printf "%-28s %-18s %-25s\n" \
         "$trail_name" "$LOGGING_STATUS" "$LAST_DELIVERY"
 
 done < <(
     jq -r '.trailList[] | [.TrailARN, .Name] | @tsv' \
         "$OUTPUT_DIR/trail-details.json"
 )
+
+
+# ==================================================
+# ASSESSMENT STATUS
+# ==================================================
+
+echo
+echo "=========================================="
+echo " CLOUDTRAIL STEPS 1-4 COMPLETED"
+echo "=========================================="
+
+echo "Evidence directory: $OUTPUT_DIR"
+
