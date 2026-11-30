@@ -155,13 +155,68 @@ done < <(
 
 
 # ==================================================
+# STEP 5: MANAGEMENT EVENTS ASSESSMENT
+# CATEGORY: EVENT MONITORING
+# PURPOSE: Verify whether management events
+#          are enabled for each CloudTrail trail.
+# EVIDENCE: <trail-name>-selectors.json
+# AWS API: cloudtrail get-event-selectors
+# ==================================================
+
+echo
+echo "[5] MANAGEMENT EVENTS ASSESSMENT"
+echo "Checking Management Events configuration..."
+
+printf "%-28s %-22s %-18s\n" \
+    "TRAIL NAME" "MANAGEMENT EVENTS" "READ/WRITE"
+
+printf "%-28s %-22s %-18s\n" \
+    "----------------------------" \
+    "----------------------" \
+    "------------------"
+
+while IFS=$'\t' read -r trail_arn trail_name; do
+
+    SELECTORS_FILE="$OUTPUT_DIR/${trail_name}-selectors.json"
+
+    aws cloudtrail get-event-selectors \
+        --trail-name "$trail_arn" \
+        --region "$REGION" \
+        --output json \
+        > "$SELECTORS_FILE" || exit 1
+
+    MANAGEMENT_EVENTS=$(jq -r '
+        if (.EventSelectors // []) | length == 0 then
+            "Not configured"
+        elif any(.EventSelectors[]; .IncludeManagementEvents == true) then
+            "Enabled"
+        else
+            "Disabled"
+        end
+    ' "$SELECTORS_FILE")
+
+    READ_WRITE=$(jq -r '
+        [.EventSelectors[]?.ReadWriteType] |
+        unique |
+        if length == 0 then "Not configured"
+        else join(", ")
+        end
+    ' "$SELECTORS_FILE")
+
+    printf "%-28s %-22s %-18s\n" \
+        "$trail_name" "$MANAGEMENT_EVENTS" "$READ_WRITE"
+
+done < <(
+    jq -r '.trailList[] | [.TrailARN, .Name] | @tsv' \
+        "$OUTPUT_DIR/trail-details.json"
+)
+# ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-4 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-5 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
-
