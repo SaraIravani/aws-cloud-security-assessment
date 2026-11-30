@@ -295,13 +295,57 @@ while IFS=$'\t' read -r trail_name kms_status; do
 
 done
 
+
+# ==================================================
+# STEP 8: S3 DESTINATION BUCKET ASSESSMENT
+# CATEGORY: LOG STORAGE CONFIGURATION
+# PURPOSE: Verify whether an S3 destination bucket
+#          is configured for each CloudTrail trail.
+# EVIDENCE: trail-details.json
+# AWS API: cloudtrail describe-trails
+# ==================================================
+
+echo
+echo "[8] S3 DESTINATION BUCKET ASSESSMENT"
+echo "Checking CloudTrail S3 destination..."
+
+printf "%-28s %-35s %-20s\n" \
+    "TRAIL NAME" "S3 BUCKET" "DESTINATION STATUS"
+
+printf "%-28s %-35s %-20s\n" \
+    "----------------------------" \
+    "-----------------------------------" \
+    "--------------------"
+
+jq -r '
+    .trailList[] |
+    [
+        .Name,
+        (.S3BucketName // "Not configured"),
+        (
+            if (.S3BucketName // "") != "" then
+                "Configured"
+            else
+                "Not configured"
+            end
+        )
+    ] |
+    @tsv
+' "$OUTPUT_DIR/trail-details.json" |
+while IFS=$'\t' read -r trail_name bucket_name destination_status; do
+
+    printf "%-28s %-35s %-20s\n" \
+        "$trail_name" "$bucket_name" "$destination_status"
+
+done
+
 # ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-7 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-8 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
