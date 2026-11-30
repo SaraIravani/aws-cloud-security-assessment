@@ -253,13 +253,55 @@ while IFS=$'\t' read -r trail_name validation_status; do
 
 done
 
+
+# ==================================================
+# STEP 7: KMS ENCRYPTION ASSESSMENT
+# CATEGORY: ENCRYPTION AT REST
+# PURPOSE: Verify whether a KMS key is configured
+#          for CloudTrail log file encryption.
+# EVIDENCE: trail-details.json
+# AWS API: cloudtrail describe-trails
+# ==================================================
+
+echo
+echo "[7] KMS ENCRYPTION ASSESSMENT"
+echo "Checking CloudTrail KMS encryption configuration..."
+
+printf "%-28s %-25s\n" \
+    "TRAIL NAME" "KMS ENCRYPTION"
+
+printf "%-28s %-25s\n" \
+    "----------------------------" \
+    "-------------------------"
+
+jq -r '
+    .trailList[] |
+    [
+        .Name,
+        (
+            if (.KmsKeyId // "") != "" then
+                "Configured"
+            else
+                "Not configured"
+            end
+        )
+    ] |
+    @tsv
+' "$OUTPUT_DIR/trail-details.json" |
+while IFS=$'\t' read -r trail_name kms_status; do
+
+    printf "%-28s %-25s\n" \
+        "$trail_name" "$kms_status"
+
+done
+
 # ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-6 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-7 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
