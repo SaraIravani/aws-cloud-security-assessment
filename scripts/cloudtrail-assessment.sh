@@ -339,13 +339,82 @@ while IFS=$'\t' read -r trail_name bucket_name destination_status; do
 
 done
 
+
+# ==================================================
+# STEP 9: S3 PUBLIC ACCESS BLOCK ASSESSMENT
+# CATEGORY: S3 PUBLIC ACCESS SECURITY
+# PURPOSE: Check whether all four S3 Public Access
+#          Block settings are enabled for each
+#          CloudTrail destination bucket.
+# EVIDENCE: <bucket-name>-public-access.json
+# AWS API: s3api get-public-access-block
+# ==================================================
+
+echo
+echo "[9] S3 PUBLIC ACCESS BLOCK ASSESSMENT"
+echo "Checking S3 Public Access Block settings..."
+
+printf "%-28s %-25s %-18s\n" \
+    "TRAIL NAME" "S3 BUCKET" "PUBLIC ACCESS"
+
+printf "%-28s %-25s %-18s\n" \
+    "----------------------------" \
+    "-------------------------" \
+    "------------------"
+
+while IFS=$'\t' read -r trail_name bucket_name; do
+
+    if [[ -z "$bucket_name" || "$bucket_name" == "null" ]]; then
+        printf "%-28s %-25s %-18s\n" \
+            "$trail_name" "Not configured" "Not configured"
+        continue
+    fi
+
+    PUBLIC_ACCESS_FILE="$OUTPUT_DIR/${bucket_name}-public-access.json"
+
+    if aws s3api get-public-access-block \
+        --bucket "$bucket_name" \
+        --region "$REGION" \
+        --output json \
+        > "$PUBLIC_ACCESS_FILE" 2>/dev/null; then
+
+        PUBLIC_ACCESS_STATUS=$(jq -r '
+            .PublicAccessBlockConfiguration as $p |
+            if (
+                $p.BlockPublicAcls == true and
+                $p.IgnorePublicAcls == true and
+                $p.BlockPublicPolicy == true and
+                $p.RestrictPublicBuckets == true
+            ) then
+                "Protected"
+            else
+                "Finding"
+            end
+        ' "$PUBLIC_ACCESS_FILE")
+
+    else
+        PUBLIC_ACCESS_STATUS="Not configured"
+        echo "Public Access Block not found for bucket: $bucket_name"
+    fi
+
+    printf "%-28s %-25s %-18s\n" \
+        "$trail_name" "$bucket_name" "$PUBLIC_ACCESS_STATUS"
+
+done < <(
+    jq -r '
+        .trailList[] |
+        [.Name, (.S3BucketName // "Not configured")] |
+        @tsv
+    ' "$OUTPUT_DIR/trail-details.json"
+)
+
 # ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-8 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-9 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
