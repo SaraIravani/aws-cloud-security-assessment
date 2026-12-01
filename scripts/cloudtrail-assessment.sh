@@ -458,6 +458,7 @@ while IFS=$'\t' read -r trail_name bucket_name; do
 
 done
 
+
 # ==========================================
 # STEP 11: CLOUDTRAIL DATA EVENTS
 # ==========================================
@@ -467,39 +468,35 @@ echo "=========================================="
 echo " STEP 11: CLOUDTRAIL DATA EVENTS"
 echo "=========================================="
 
-# Purpose:
 # Check whether CloudTrail records S3 object data events.
-#
-# AWS API:
-# cloudtrail get-event-selectors
-#
-# Evidence:
-# Save event selectors for each trail.
+# Save event selectors as local mock evidence.
 
-jq -r '.trailList[] | [.Name, .HomeRegion] | @tsv' \
-    "$OUTPUT_DIR/trail-details.json" |
-while IFS=$'\t' read -r trail_name trail_region; do
+while IFS= read -r trail_json; do
+
+    trail_name=$(echo "$trail_json" | jq -r '.Name')
+    home_region=$(echo "$trail_json" | jq -r '.HomeRegion')
 
     echo
     echo "Trail: $trail_name"
+    echo "Region: $home_region"
 
     evidence_file="${OUTPUT_DIR}/${trail_name}-data-events.json"
 
     if selectors=$(aws cloudtrail get-event-selectors \
         --trail-name "$trail_name" \
-        --region "$trail_region" \
+        --region "$home_region" \
         --output json 2>/dev/null); then
 
         echo "$selectors" > "$evidence_file"
 
         s3_data_events=$(echo "$selectors" | jq -r '
             [
-	        (.EventSelectors[]?.DataResources[]?.Type),
-		(
+                (.EventSelectors[]?.DataResources[]?.Type),
+                (
                     .AdvancedEventSelectors[]?.FieldSelectors[]?
                     | select(.Field == "resources.type")
                     | .Equals[]?
-		 )    
+                )
             ]
             | map(select(. == "AWS::S3::Object"))
             | length
@@ -515,15 +512,431 @@ while IFS=$'\t' read -r trail_name trail_region; do
         echo "ERROR: Unable to retrieve event selectors."
     fi
 
-done
+done < <(
+    jq -c '.trailList[]' "$OUTPUT_DIR/trail-details.json"
+)
+
 
 # ==================================================
-# ASSESSMENT STATUS
+# STEP 12: FINAL SECURITY SUMMARY
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-11 COMPLETED"
+echo " STEP 12: FINAL SECURITY SUMMARY"
+echo "=========================================="
+
+REPORT_FILE="${OUTPUT_DIR}/final-security-summary.md"
+
+PASS_COUNT=0
+FINDING_COUNT=0
+INFO_COUNT=0
+
+TRAIL_COUNT=$(jq '.trailList | length' "$OUTPUT_DIR/trail-details.json")
+
+# ------------------------------------------
+# Function: Record Control
+# ------------------------------------------
+
+record_control() {
+
+    local trail_name="$1"
+    local control_name="$2"
+    local status="$3"
+    local details="$4"
+
+    case "$status" in
+        PASS)
+            PASS_COUNT=$((PASS_COUNT + 1))
+            ;;
+        FINDING)
+            FINDING_COUNT=$((FINDING_COUNT + 1))
+            ;;
+        INFO)
+            INFO_COUNT=$((INFO_COUNT + 1))
+            ;;
+    esac
+
+    printf '| %s | %s | %s | %s |\n' \
+        "$trail_name" "$control_name" "$status" "$details" \
+        >> "$REPORT_FILE"
+}
+
+# ------------------------------------------
+# Report Header
+# ------------------------------------------
+
+cat > "$REPORT_FILE" <<EOF
+# AWS Cloud Security Assessment
+
+## Final CloudTrail Security Report
+
+Assessment Type: MOCK ASSESSMENT
+
+Region: $REGION
+
+Date: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
+
+Discovered Trails: $TRAIL_COUNT
+
+This report is generated using local Mock AWS CLI responses.
+It does not represent a real AWS security assessment.
+
+## Assessment Scope
+
+Steps 1 and 3 provide trail discovery and inventory information.
+The following 9 security controls are evaluated for each trail.
+
+## Detailed Security Results
+
+| Trail | Security Control | Status | Details |
+|---|---|---|---|
+EOF
+
+# ------------------------------------------
+# Process Every Trail
+# ------------------------------------------
+
+while IFS= read -r trail_json; do
+
+    trail_name=$(echo "$trail_json" | jq -r '.Name')
+    home_region=$(echo "$trail_json" | jq -r '.HomeRegion')
+    bucket_name=$(echo "$trail_json" | jq -r '.S3BucketName // empty')
+
+    echo
+    echo "------------------------------------------"
+    echo "Trail: $trail_name"
+    echo "------------------------------------------"
+
+    # --------------------------------------
+    # CONTROL 1: Multi-Region Configuration
+    # --------------------------------------
+
+    multi_region=$(echo "$trail_json" | jq -r '.IsMultiRegionTrail')
+
+    if [[ "$multi_region" == "true" ]]; then
+        record_control "$trail_name" \
+            "Multi-Region Configuration" \
+            "PASS" \
+            "Multi-region trail enabled"
+    else
+        record_control "$trail_name" \
+            "Multi-Region Configuration" \
+            "FINDING" \
+            "Multi-region trail is disabled"
+    fi
+
+    # --------------------------------------
+    # CONTROL 2: Logging Status
+    # --------------------------------------
+
+    status_file="${OUTPUT_DIR}/${trail_name}-status.json"
+
+    if [[ -f "$status_file" ]]; then
+
+        is_logging=$(jq -r '.IsLogging // false' "$status_file")
+
+        if [[ "$is_logging" == "true" ]]; then
+            record_control "$trail_name" \
+                "Logging Status" \
+                "PASS" \
+                "Trail logging is enabled"
+        else
+            record_control "$trail_name" \
+                "Logging Status" \
+                "FINDING" \
+                "Trail logging is disabled"
+        fi
+
+    else
+        record_control "$trail_name" \
+            "Logging Status" \
+            "INFO" \
+            "Logging evidence unavailable"
+    fi
+
+    # --------------------------------------
+    # CONTROL 3: Management Events
+    # --------------------------------------
+
+    selectors_file="${OUTPUT_DIR}/${trail_name}-selectors.json"
+
+    if [[ -f "$selectors_file" ]]; then
+
+        management_events=$(jq -r '
+            (
+                [
+                    .EventSelectors[]?
+                    | select(.IncludeManagementEvents == true)
+                ] | length
+            ) > 0
+            or
+            (
+                [
+                    .AdvancedEventSelectors[]?
+                    | select(
+                        any(
+                            .FieldSelectors[]?;
+                            .Field == "eventCategory"
+                            and (.Equals | index("Management")) != null
+                        )
+                    )
+                ] | length
+            ) > 0
+        ' "$selectors_file")
+
+        if [[ "$management_events" == "true" ]]; then
+            record_control "$trail_name" \
+                "Management Events" \
+                "PASS" \
+                "Management events are enabled"
+        else
+            record_control "$trail_name" \
+                "Management Events" \
+                "FINDING" \
+                "Management events are not enabled"
+        fi
+
+    else
+        record_control "$trail_name" \
+            "Management Events" \
+            "INFO" \
+            "Management events evidence unavailable"
+    fi
+
+    # --------------------------------------
+    # CONTROL 4: Log File Validation
+    # --------------------------------------
+
+    log_validation=$(echo "$trail_json" | jq -r '.LogFileValidationEnabled')
+
+    if [[ "$log_validation" == "true" ]]; then
+        record_control "$trail_name" \
+            "Log File Validation" \
+            "PASS" \
+            "Log file integrity validation enabled"
+    elif [[ "$log_validation" == "false" ]]; then
+        record_control "$trail_name" \
+            "Log File Validation" \
+            "FINDING" \
+            "Log file integrity validation disabled"
+    else
+        record_control "$trail_name" \
+            "Log File Validation" \
+            "INFO" \
+            "Log file validation evidence unavailable"
+    fi
+
+    # --------------------------------------
+    # CONTROL 5: KMS Encryption
+    # --------------------------------------
+
+    kms_key=$(echo "$trail_json" | jq -r '.KmsKeyId // empty')
+
+    if [[ -n "$kms_key" ]]; then
+        record_control "$trail_name" \
+            "KMS Encryption" \
+            "PASS" \
+            "KMS key configured"
+    else
+        record_control "$trail_name" \
+            "KMS Encryption" \
+            "FINDING" \
+            "KMS encryption is not configured"
+    fi
+
+    # --------------------------------------
+    # CONTROL 6: S3 Destination
+    # --------------------------------------
+
+    if [[ -n "$bucket_name" && "$bucket_name" != "null" ]]; then
+        record_control "$trail_name" \
+            "S3 Destination" \
+            "PASS" \
+            "S3 bucket configured: $bucket_name"
+    else
+        record_control "$trail_name" \
+            "S3 Destination" \
+            "FINDING" \
+            "S3 destination bucket is not configured"
+    fi
+
+    # --------------------------------------
+    # CONTROL 7: S3 Public Access Block
+    # --------------------------------------
+
+    public_file="${OUTPUT_DIR}/${bucket_name}-public-access.json"
+
+    if [[ -f "$public_file" ]]; then
+
+        public_status=$(jq -r '
+            if (
+                .PublicAccessBlockConfiguration.BlockPublicAcls == true and
+                .PublicAccessBlockConfiguration.IgnorePublicAcls == true and
+                .PublicAccessBlockConfiguration.BlockPublicPolicy == true and
+                .PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+            )
+            then "PASS"
+            else "FINDING"
+            end
+        ' "$public_file")
+
+        if [[ "$public_status" == "PASS" ]]; then
+            record_control "$trail_name" \
+                "S3 Public Access Block" \
+                "PASS" \
+                "All four public access block settings enabled"
+        else
+            record_control "$trail_name" \
+                "S3 Public Access Block" \
+                "FINDING" \
+                "One or more public access block settings disabled"
+        fi
+
+    else
+        record_control "$trail_name" \
+            "S3 Public Access Block" \
+            "INFO" \
+            "Public access block evidence unavailable"
+    fi
+
+    # --------------------------------------
+    # CONTROL 8: S3 Bucket Policy
+    # --------------------------------------
+
+    policy_file="${OUTPUT_DIR}/${bucket_name}-policy-status.json"
+
+    if [[ -f "$policy_file" ]]; then
+
+        policy_status=$(jq -r '
+            if (.PolicyStatus | has("IsPublic")) then
+                .PolicyStatus.IsPublic
+            else
+                "unknown"
+            end
+        ' "$policy_file")
+
+        case "$policy_status" in
+            false)
+                record_control "$trail_name" \
+                    "S3 Bucket Policy" \
+                    "PASS" \
+                    "Bucket policy is not public"
+                ;;
+            true)
+                record_control "$trail_name" \
+                    "S3 Bucket Policy" \
+                    "FINDING" \
+                    "Bucket policy allows public access"
+                ;;
+            *)
+                record_control "$trail_name" \
+                    "S3 Bucket Policy" \
+                    "INFO" \
+                    "Bucket policy status is unknown"
+                ;;
+        esac
+
+    else
+        record_control "$trail_name" \
+            "S3 Bucket Policy" \
+            "INFO" \
+            "Bucket policy evidence unavailable"
+    fi
+
+    # --------------------------------------
+    # CONTROL 9: S3 Data Events
+    # --------------------------------------
+
+    data_file="${OUTPUT_DIR}/${trail_name}-data-events.json"
+
+    if [[ -f "$data_file" ]]; then
+
+        data_count=$(jq -r '
+            [
+                (.EventSelectors[]?.DataResources[]?.Type),
+                (
+                    .AdvancedEventSelectors[]?.FieldSelectors[]?
+                    | select(.Field == "resources.type")
+                    | .Equals[]?
+                )
+            ]
+            | map(select(. == "AWS::S3::Object"))
+            | length
+        ' "$data_file")
+
+        if [[ "$data_count" -gt 0 ]]; then
+            record_control "$trail_name" \
+                "S3 Data Events" \
+                "PASS" \
+                "S3 object data events configured"
+        else
+            record_control "$trail_name" \
+                "S3 Data Events" \
+                "FINDING" \
+                "S3 object data events not configured"
+        fi
+
+    else
+        record_control "$trail_name" \
+            "S3 Data Events" \
+            "INFO" \
+            "Data events evidence unavailable"
+    fi
+
+    echo "Completed summary for: $trail_name"
+
+done < <(
+    jq -c '.trailList[]' "$OUTPUT_DIR/trail-details.json"
+)
+
+# ------------------------------------------
+# Final Control Summary
+# ------------------------------------------
+
+TOTAL_CONTROLS=$((PASS_COUNT + FINDING_COUNT + INFO_COUNT))
+
+cat >> "$REPORT_FILE" <<EOF
+
+## Final Control Summary
+
+| Result | Count |
+|---|---:|
+| PASS | $PASS_COUNT |
+| FINDING | $FINDING_COUNT |
+| INFO | $INFO_COUNT |
+| Total | $TOTAL_CONTROLS |
+
+## Assessment Notes
+
+- Steps 1 and 3 provide discovery and inventory information.
+- Security control results are evaluated separately for each trail.
+- FINDING identifies a control that did not meet the configured assessment criteria.
+- INFO means evidence was unavailable or the result could not be determined.
+- This is a mock-based assessment, not a real AWS audit.
+
+## Evidence Location
+
+$OUTPUT_DIR
+
+EOF
+
+echo
+echo "=========================================="
+echo " FINAL SECURITY SUMMARY"
+echo "=========================================="
+echo "Discovered Trails: $TRAIL_COUNT"
+echo "PASS: $PASS_COUNT"
+echo "FINDING: $FINDING_COUNT"
+echo "INFO: $INFO_COUNT"
+echo "TOTAL CONTROLS: $TOTAL_CONTROLS"
+echo
+echo "Report saved to:"
+echo "$REPORT_FILE"
+
+echo
+echo "=========================================="
+echo " CLOUDTRAIL STEPS 1-12 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
