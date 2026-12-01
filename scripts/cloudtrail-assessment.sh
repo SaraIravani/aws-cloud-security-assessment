@@ -458,13 +458,72 @@ while IFS=$'\t' read -r trail_name bucket_name; do
 
 done
 
+# ==========================================
+# STEP 11: CLOUDTRAIL DATA EVENTS
+# ==========================================
+
+echo
+echo "=========================================="
+echo " STEP 11: CLOUDTRAIL DATA EVENTS"
+echo "=========================================="
+
+# Purpose:
+# Check whether CloudTrail records S3 object data events.
+#
+# AWS API:
+# cloudtrail get-event-selectors
+#
+# Evidence:
+# Save event selectors for each trail.
+
+jq -r '.trailList[] | [.Name, .HomeRegion] | @tsv' \
+    "$OUTPUT_DIR/trail-details.json" |
+while IFS=$'\t' read -r trail_name trail_region; do
+
+    echo
+    echo "Trail: $trail_name"
+
+    evidence_file="${OUTPUT_DIR}/${trail_name}-data-events.json"
+
+    if selectors=$(aws cloudtrail get-event-selectors \
+        --trail-name "$trail_name" \
+        --region "$trail_region" \
+        --output json 2>/dev/null); then
+
+        echo "$selectors" > "$evidence_file"
+
+        s3_data_events=$(echo "$selectors" | jq -r '
+            [
+	        (.EventSelectors[]?.DataResources[]?.Type),
+		(
+                    .AdvancedEventSelectors[]?.FieldSelectors[]?
+                    | select(.Field == "resources.type")
+                    | .Equals[]?
+		 )    
+            ]
+            | map(select(. == "AWS::S3::Object"))
+            | length
+        ')
+
+        if [[ "$s3_data_events" -gt 0 ]]; then
+            echo "PASS: S3 Data Events are configured."
+        else
+            echo "FINDING: S3 Data Events are not configured."
+        fi
+
+    else
+        echo "ERROR: Unable to retrieve event selectors."
+    fi
+
+done
+
 # ==================================================
 # ASSESSMENT STATUS
 # ==================================================
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-10 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-11 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
