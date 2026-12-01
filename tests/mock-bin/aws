@@ -296,6 +296,55 @@ JSON
         exit 0
         ;;
 
+    # ==========================================
+    # STEP 10: S3 BUCKET POLICY PUBLIC ACCESS
+    # ==========================================
+
+    "s3api get-bucket-policy-status"*)
+
+        bucket_name=""
+
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --bucket)
+                    bucket_name="$2"
+                    shift 2
+                    ;;
+                *)
+                    shift
+                    ;;
+            esac
+        done
+
+        case "$bucket_name" in
+
+            mock-security-logs)
+                cat <<'EOF'
+{
+  "PolicyStatus": {
+    "IsPublic": false
+  }
+}
+EOF
+                ;;
+
+            mock-application-logs)
+                cat <<'EOF'
+{
+  "PolicyStatus": {
+    "IsPublic": true
+  }
+}
+EOF
+                ;;
+
+            *)
+                echo "Mock bucket not found: $bucket_name" >&2
+                exit 1
+                ;;
+        esac
+
+        ;;
 
 # ==================================================
 # DEFAULT: UNSUPPORTED COMMAND

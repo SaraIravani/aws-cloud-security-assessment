@@ -407,6 +407,56 @@ done < <(
         @tsv
     ' "$OUTPUT_DIR/trail-details.json"
 )
+# ==========================================
+# STEP 10: S3 BUCKET POLICY PUBLIC ACCESS
+# ==========================================
+
+echo
+echo "=========================================="
+echo " STEP 10: S3 BUCKET POLICY"
+echo "=========================================="
+
+# Purpose:
+# Check whether the S3 bucket policy allows public access.
+#
+# AWS API:
+# s3api get-bucket-policy-status
+#
+# Evidence:
+# Save the policy status for each bucket.
+
+jq -r '.trailList[] | [.Name, .S3BucketName] | @tsv' \
+    "$OUTPUT_DIR/trail-details.json" |
+while IFS=$'\t' read -r trail_name bucket_name; do
+
+    echo
+    echo "Trail: $trail_name"
+    echo "Bucket: $bucket_name"
+
+    evidence_file="${OUTPUT_DIR}/${bucket_name}-policy-status.json"
+
+    if policy_status=$(aws s3api get-bucket-policy-status \
+        --bucket "$bucket_name" \
+        --region "$REGION" \
+        --output json 2>/dev/null); then
+
+        echo "$policy_status" > "$evidence_file"
+
+        is_public=$(echo "$policy_status" | jq -r \
+            '.PolicyStatus.IsPublic // false')
+
+        if [[ "$is_public" == "false" ]]; then
+            echo "PASS: Bucket policy is not public."
+        else
+            echo "FINDING: Bucket policy allows public access."
+        fi
+
+    else
+        echo "INFO: Bucket policy status is unavailable."
+        echo "INFO: Bucket may not have a bucket policy."
+    fi
+
+done
 
 # ==================================================
 # ASSESSMENT STATUS
@@ -414,7 +464,7 @@ done < <(
 
 echo
 echo "=========================================="
-echo " CLOUDTRAIL STEPS 1-9 COMPLETED"
+echo " CLOUDTRAIL STEPS 1-10 COMPLETED"
 echo "=========================================="
 
 echo "Evidence directory: $OUTPUT_DIR"
