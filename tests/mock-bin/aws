@@ -353,6 +353,222 @@ EOF
 
         ;;
 
+
+# ==================================================
+# IAM AND STS MOCK RESPONSES
+# ==================================================
+
+    "sts get-caller-identity"*)
+
+        cat <<'JSON'
+{
+  "UserId": "MOCKUSER123456",
+  "Account": "123456789012",
+  "Arn": "arn:aws:iam::123456789012:user/mock-assessment-user"
+}
+JSON
+        ;;
+
+    "iam list-users"*)
+
+        cat <<'JSON'
+{
+  "Users": [
+    {
+      "UserName": "mock-admin",
+      "UserId": "MOCKUSER001",
+      "Arn": "arn:aws:iam::123456789012:user/mock-admin"
+    },
+    {
+      "UserName": "mock-developer",
+      "UserId": "MOCKUSER002",
+      "Arn": "arn:aws:iam::123456789012:user/mock-developer"
+    }
+  ]
+}
+JSON
+        ;;
+
+    "iam list-roles"*)
+
+        cat <<'JSON'
+{
+  "Roles": [
+    {
+      "RoleName": "mock-application-role",
+      "RoleId": "MOCKROLE001",
+      "Arn": "arn:aws:iam::123456789012:role/mock-application-role"
+    },
+    {
+      "RoleName": "mock-readonly-role",
+      "RoleId": "MOCKROLE002",
+      "Arn": "arn:aws:iam::123456789012:role/mock-readonly-role"
+    }
+  ]
+}
+JSON
+        ;;
+
+    "iam get-account-summary"*)
+
+        cat <<'JSON'
+{
+  "SummaryMap": {
+    "Users": 2,
+    "UsersQuota": 5000,
+    "Groups": 1,
+    "Roles": 2,
+    "MFADevices": 1,
+    "AccountMFAEnabled": 1,
+    "AccessKeysPerUserQuota": 2,
+    "SigningCertificatesPerUserQuota": 2
+  }
+}
+JSON
+        ;;
+
+    "iam get-account-password-policy"*)
+
+        cat <<'JSON'
+{
+  "PasswordPolicy": {
+    "MinimumPasswordLength": 14,
+    "RequireSymbols": true,
+    "RequireNumbers": true,
+    "RequireUppercaseCharacters": true,
+    "RequireLowercaseCharacters": true,
+    "AllowUsersToChangePassword": true,
+    "MaxPasswordAge": 90,
+    "PasswordReusePrevention": 12,
+    "HardExpiry": false
+  }
+}
+JSON
+        ;;
+
+# ==================================================
+# S3 MOCK RESPONSES
+# ==================================================
+
+    "s3api list-buckets"*)
+
+        cat <<'JSON'
+{
+  "Buckets": [
+    {
+      "Name": "mock-security-logs",
+      "CreationDate": "2026-01-01T10:00:00Z"
+    },
+    {
+      "Name": "mock-application-logs",
+      "CreationDate": "2026-01-02T10:00:00Z"
+    }
+  ],
+  "Owner": {
+    "ID": "mock-owner"
+  }
+}
+JSON
+        ;;
+
+    "s3api get-bucket-encryption"*)
+
+        bucket_name=$(echo "$COMMAND" | sed -n 's/.*--bucket \([^ ]*\).*/\1/p')
+
+        case "$bucket_name" in
+
+            mock-security-logs)
+                cat <<'JSON'
+{
+  "ServerSideEncryptionConfiguration": {
+    "Rules": [
+      {
+        "ApplyServerSideEncryptionByDefault": {
+          "SSEAlgorithm": "aws:kms",
+          "KMSMasterKeyID": "mock-kms-key"
+        },
+        "BucketKeyEnabled": true
+      }
+    ]
+  }
+}
+JSON
+                ;;
+
+            mock-application-logs)
+                echo "ServerSideEncryptionConfigurationNotFoundError" >&2
+                exit 1
+                ;;
+
+            *)
+                echo "Mock bucket not found: $bucket_name" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+
+    "s3api get-bucket-versioning"*)
+
+        bucket_name=$(echo "$COMMAND" | sed -n 's/.*--bucket \([^ ]*\).*/\1/p')
+
+        case "$bucket_name" in
+
+            mock-security-logs)
+                cat <<'JSON'
+{
+  "Status": "Enabled"
+}
+JSON
+                ;;
+
+            mock-application-logs)
+                cat <<'JSON'
+{
+  "Status": "Suspended"
+}
+JSON
+                ;;
+
+            *)
+                echo "Mock bucket not found: $bucket_name" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+
+    "s3api get-bucket-ownership-controls"*)
+
+        bucket_name=$(echo "$COMMAND" | sed -n 's/.*--bucket \([^ ]*\).*/\1/p')
+
+        case "$bucket_name" in
+
+            mock-security-logs)
+                cat <<'JSON'
+{
+  "OwnershipControls": {
+    "Rules": [
+      {
+        "ObjectOwnership": "BucketOwnerEnforced"
+      }
+    ]
+  }
+}
+JSON
+                ;;
+
+            mock-application-logs)
+                echo "NoSuchOwnershipControls" >&2
+                exit 1
+                ;;
+
+            *)
+                echo "Mock bucket not found: $bucket_name" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+
+
 # ==================================================
 # DEFAULT: UNSUPPORTED COMMAND
 # ==================================================

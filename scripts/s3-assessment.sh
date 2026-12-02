@@ -103,12 +103,47 @@ for bucket in "${BUCKETS[@]}"; do
     mkdir -p "$BUCKET_DIR"
 
     # 1. Public Access Block
-    run_check \
-        "Bucket Public Access Block" \
-        "$BUCKET_DIR/public-access-block.json" \
-        "NoSuchPublicAccessBlockConfiguration" \
-        "FINDING" \
-        aws s3api get-public-access-block --bucket "$bucket"
+    PAB_FILE="$BUCKET_DIR/public-access-block.json"
+    PAB_ERROR="$BUCKET_DIR/public-access-block-error.txt"
+
+    if aws s3api get-public-access-block \
+        --bucket "$bucket" \
+        --output json \
+        > "$PAB_FILE" \
+        2> "$PAB_ERROR"; then
+
+        rm -f "$PAB_ERROR"
+
+        if jq -e '
+            .PublicAccessBlockConfiguration as $c |
+            ($c.BlockPublicAcls == true) and
+            ($c.IgnorePublicAcls == true) and
+            ($c.BlockPublicPolicy == true) and
+            ($c.RestrictPublicBuckets == true)
+        ' "$PAB_FILE" >/dev/null; then
+
+            echo "PASS: Bucket Public Access Block"
+            ((PASS_COUNT+=1))
+
+        else
+
+            echo "FINDING: Bucket Public Access Block is incomplete"
+            ((FINDING_COUNT+=1))
+
+        fi
+
+    else
+
+        if grep -Fq "NoSuchPublicAccessBlockConfiguration" "$PAB_ERROR"; then
+            echo "FINDING: Bucket Public Access Block is not configured"
+            ((FINDING_COUNT+=1))
+
+        else
+            echo "ERROR: Bucket Public Access Block - API request failed"
+            ((ERROR_COUNT+=1))
+        fi
+
+    fi
 
     # 2. Server-side Encryption
     run_check \
