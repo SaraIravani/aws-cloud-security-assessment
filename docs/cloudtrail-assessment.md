@@ -1,5 +1,6 @@
-![CloudTrail Assessment Workflow](assets/cloudtrail-assessment-workflow.png)
 # AWS CloudTrail Security Assessment
+
+![CloudTrail Assessment Workflow](../assets/cloudtrail-assessment-workflow.png)
 
 **Assessment:** CloudTrail Security Configuration Review  
 **Environment:** Mock AWS CLI  
