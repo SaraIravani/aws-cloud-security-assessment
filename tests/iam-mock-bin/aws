@@ -1,0 +1,330 @@
+#!/usr/bin/env bash
+
+set -u
+
+COMMAND="$*"
+
+case "$COMMAND" in
+
+    # ----------------------------------------
+    # 1. AWS STS
+    # ----------------------------------------
+
+    "sts get-caller-identity"*)
+        cat <<'JSON'
+{
+  "UserId": "AIDAEXAMPLEADMIN",
+  "Account": "123456789012",
+  "Arn": "arn:aws:iam::123456789012:user/sara-admin"
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 2. IAM Account Summary
+    # ----------------------------------------
+
+    "iam get-account-summary"*)
+        cat <<'JSON'
+{
+  "SummaryMap": {
+    "Users": 2,
+    "Groups": 1,
+    "Roles": 1,
+    "Policies": 4,
+    "MFADevices": 1,
+    "AccessKeysPerUserQuota": 2,
+    "AccountMFAEnabled": 1
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 3. IAM Password Policy
+    # ----------------------------------------
+
+    "iam get-account-password-policy"*)
+        cat <<'JSON'
+{
+  "PasswordPolicy": {
+    "MinimumPasswordLength": 14,
+    "RequireSymbols": true,
+    "RequireNumbers": true,
+    "RequireUppercaseCharacters": true,
+    "RequireLowercaseCharacters": true,
+    "MaxPasswordAge": 90,
+    "PasswordReusePrevention": 12,
+    "AllowUsersToChangePassword": true
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 4. IAM Users
+    # ----------------------------------------
+
+    "iam list-users"*)
+        cat <<'JSON'
+{
+  "Users": [
+    {
+      "Path": "/",
+      "UserName": "sara-admin",
+      "UserId": "AIDAEXAMPLEADMIN",
+      "Arn": "arn:aws:iam::123456789012:user/sara-admin",
+      "CreateDate": "2025-10-15T10:00:00Z",
+      "PasswordLastUsed": "2026-11-30T08:30:00Z"
+    },
+    {
+      "Path": "/",
+      "UserName": "app-deployer",
+      "UserId": "AIDAEXAMPLEDEPLOY",
+      "Arn": "arn:aws:iam::123456789012:user/app-deployer",
+      "CreateDate": "2025-08-20T09:00:00Z"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 5. MFA Devices
+    # ----------------------------------------
+
+    *"iam list-mfa-devices --user-name sara-admin"*)
+        cat <<'JSON'
+{
+  "MFADevices": [
+    {
+      "UserName": "sara-admin",
+      "SerialNumber": "arn:aws:iam::123456789012:mfa/sara-admin",
+      "EnableDate": "2025-10-16T10:00:00Z"
+    }
+  ]
+}
+JSON
+        ;;
+
+    *"iam list-mfa-devices --user-name app-deployer"*)
+        cat <<'JSON'
+{
+  "MFADevices": []
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 6. Access Keys
+    # ----------------------------------------
+
+    *"iam list-access-keys --user-name sara-admin"*)
+        cat <<'JSON'
+{
+  "AccessKeyMetadata": []
+}
+JSON
+        ;;
+
+    *"iam list-access-keys --user-name app-deployer"*)
+        cat <<'JSON'
+{
+  "AccessKeyMetadata": [
+    {
+      "UserName": "app-deployer",
+      "AccessKeyId": "AKIAEXAMPLE123456",
+      "Status": "Active",
+      "CreateDate": "2026-01-15T09:00:00Z"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 7. Access Key Last Used
+    # ----------------------------------------
+
+    *"iam get-access-key-last-used --access-key-id AKIAEXAMPLE123456"*)
+        cat <<'JSON'
+{
+  "UserName": "app-deployer",
+  "AccessKeyLastUsed": {
+    "LastUsedDate": "2026-11-28T12:00:00Z",
+    "ServiceName": "s3",
+    "Region": "ca-central-1"
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 8. Attached User Policies
+    # ----------------------------------------
+
+    *"iam list-attached-user-policies --user-name sara-admin"*)
+        cat <<'JSON'
+{
+  "AttachedPolicies": [
+    {
+      "PolicyName": "ReadOnlyAccess",
+      "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+    }
+  ]
+}
+JSON
+        ;;
+
+    *"iam list-attached-user-policies --user-name app-deployer"*)
+        cat <<'JSON'
+{
+  "AttachedPolicies": [
+    {
+      "PolicyName": "ApplicationDeploymentPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 9. Inline User Policy Names
+    # ----------------------------------------
+
+    *"iam list-user-policies --user-name sara-admin"*)
+        cat <<'JSON'
+{
+  "PolicyNames": []
+}
+JSON
+        ;;
+
+    *"iam list-user-policies --user-name app-deployer"*)
+        cat <<'JSON'
+{
+  "PolicyNames": [
+    "ApplicationS3Access"
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 10. Inline User Policy Document
+    # ----------------------------------------
+
+    *"iam get-user-policy --user-name app-deployer --policy-name ApplicationS3Access"*)
+        cat <<'JSON'
+{
+  "UserName": "app-deployer",
+  "PolicyName": "ApplicationS3Access",
+  "PolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:GetObject",
+          "s3:PutObject"
+        ],
+        "Resource": "arn:aws:s3:::mock-application-logs/*"
+      }
+    ]
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 11. IAM Roles
+    # ----------------------------------------
+
+    "iam list-roles"*)
+        cat <<'JSON'
+{
+  "Roles": [
+    {
+      "Path": "/",
+      "RoleName": "application-runtime",
+      "RoleId": "AROAEXAMPLERUNTIME",
+      "Arn": "arn:aws:iam::123456789012:role/application-runtime",
+      "CreateDate": "2025-10-10T10:00:00Z"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 12. Role Details and Trust Policy
+    # ----------------------------------------
+
+    *"iam get-role --role-name application-runtime"*)
+        cat <<'JSON'
+{
+  "Role": {
+    "Path": "/",
+    "RoleName": "application-runtime",
+    "RoleId": "AROAEXAMPLERUNTIME",
+    "Arn": "arn:aws:iam::123456789012:role/application-runtime",
+    "AssumeRolePolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "MaxSessionDuration": 3600
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 13. Attached Role Policies
+    # ----------------------------------------
+
+    *"iam list-attached-role-policies --role-name application-runtime"*)
+        cat <<'JSON'
+{
+  "AttachedPolicies": [
+    {
+      "PolicyName": "AmazonS3ReadOnlyAccess",
+      "PolicyArn": "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 14. Inline Role Policy Names
+    # ----------------------------------------
+
+    *"iam list-role-policies --role-name application-runtime"*)
+        cat <<'JSON'
+{
+  "PolicyNames": []
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # Unsupported Command
+    # ----------------------------------------
+
+    *)
+        echo "MOCK ERROR: Unsupported AWS command: $COMMAND" >&2
+        exit 252
+        ;;
+
+esac
+
+exit 0

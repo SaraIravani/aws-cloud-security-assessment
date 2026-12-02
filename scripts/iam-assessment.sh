@@ -1,78 +1,269 @@
-
 #!/usr/bin/env bash
 
-set -Eeuo pipefail
+set -uo pipefail
 
-OUTPUT_DIR="evidence/iam"
+TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
+OUTPUT_DIR="evidence/iam/$TIMESTAMP"
+
 mkdir -p "$OUTPUT_DIR"
 
-SUCCESS=0
-FAILED=0
-NOT_APPLICABLE=0
+PASS_COUNT=0
+FINDING_COUNT=0
+INFO_COUNT=0
+ERROR_COUNT=0
 
-echo "======================================"
-echo " CloudNova IAM Security Assessment"
-echo "======================================"
+echo "=========================================="
+echo " CloudNova IAM Evidence Collection"
+echo "=========================================="
+echo "Collection time (UTC): $TIMESTAMP"
+echo "Output directory: $OUTPUT_DIR"
+echo
 
-run_check() {
-    local check_name="$1"
+for tool in aws jq; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "ERROR: Required tool '$tool' is not installed."
+        exit 1
+    fi
+done
+
+capture() {
+    local label="$1"
     local output_file="$2"
     shift 2
 
-    echo "[CHECK] $check_name"
+    local error_file="${output_file%.json}-error.txt"
 
-    if "$@" > "$OUTPUT_DIR/$output_file" 2>&1; then
-        echo "PASS: $check_name"
-        ((SUCCESS+=1))
+    echo "[COLLECT] $label"
+
+    if "$@" --output json > "$output_file" 2> "$error_file"; then
+        rm -f "$error_file"
+        echo "PASS: $label"
+        ((PASS_COUNT+=1))
+        return 0
     else
-        local exit_code=$?
-
-        echo "FAIL: $check_name (exit code: $exit_code)"
-        ((FAILED+=1))
+        echo "ERROR: $label"
+        ((ERROR_COUNT+=1))
+        return 1
     fi
 }
 
-run_check \
+# 1. AWS Account Identity
+capture \
     "AWS Account Identity" \
-    "account-identity.json" \
+    "$OUTPUT_DIR/account-identity.json" \
     aws sts get-caller-identity
 
-run_check \
-    "IAM Users" \
-    "users.json" \
-    aws iam list-users
-
-run_check \
-    "IAM Roles" \
-    "roles.json" \
-    aws iam list-roles
-
-run_check \
+# 2. IAM Account Summary
+capture \
     "IAM Account Summary" \
-    "account-summary.json" \
+    "$OUTPUT_DIR/account-summary.json" \
     aws iam get-account-summary
 
-echo "[CHECK] Account Password Policy"
+# 3. Account Password Policy
+echo "[COLLECT] Account Password Policy"
 
 if aws iam get-account-password-policy \
-    > "$OUTPUT_DIR/password-policy.json" 2>&1; then
-    echo "PASS: Password policy retrieved"
-    ((SUCCESS+=1))
+    --output json \
+    > "$OUTPUT_DIR/password-policy.json" \
+    2> "$OUTPUT_DIR/password-policy-error.txt"; then
+
+    rm -f "$OUTPUT_DIR/password-policy-error.txt"
+    echo "PASS: Account Password Policy retrieved"
+    ((PASS_COUNT+=1))
 else
-    if grep -q "NoSuchEntity" "$OUTPUT_DIR/password-policy.json"; then
-        echo "NOT APPLICABLE: No account password policy configured"
-        ((NOT_APPLICABLE+=1))
+    if grep -q "NoSuchEntity" "$OUTPUT_DIR/password-policy-error.txt"; then
+        echo "FINDING: No account password policy configured"
+        ((FINDING_COUNT+=1))
     else
-        echo "FAIL: Could not retrieve password policy"
-        ((FAILED+=1))
+        echo "ERROR: Could not retrieve Account Password Policy"
+        ((ERROR_COUNT+=1))
     fi
 fi
 
+# 4. IAM Users
+if ! capture \
+    "IAM Users Inventory" \
+    "$OUTPUT_DIR/users.json" \
+    aws iam list-users; then
+    echo "ERROR: Cannot continue user-level evidence collection."
+else
+
+    mapfile -t USERS < <(
+        jq -r '.Users[]?.UserName' "$OUTPUT_DIR/users.json"
+    )
+
+    for user in "${USERS[@]}"; do
+
+        USER_DIR="$OUTPUT_DIR/users/$user"
+        mkdir -p "$USER_DIR"
+
+        echo
+        echo "------------------------------------------"
+        echo "User: $user"
+        echo "------------------------------------------"
+
+        # 4.1 MFA Devices
+        if capture \
+            "MFA Devices - $user" \
+            "$USER_DIR/mfa-devices.json" \
+            aws iam list-mfa-devices --user-name "$user"; then
+
+            MFA_COUNT=$(jq '.MFADevices | length' "$USER_DIR/mfa-devices.json")
+
+            if [[ "$MFA_COUNT" -eq 0 ]]; then
+                echo "FINDING: No MFA device registered for $user"
+                ((FINDING_COUNT+=1))
+            else
+                echo "PASS: MFA device registered for $user"
+            fi
+        fi
+
+        # 4.2 Access Keys
+        if capture \
+            "Access Keys - $user" \
+            "$USER_DIR/access-keys.json" \
+            aws iam list-access-keys --user-name "$user"; then
+
+            mapfile -t ACCESS_KEYS < <(
+                jq -r '.AccessKeyMetadata[]?.AccessKeyId' \
+                    "$USER_DIR/access-keys.json"
+            )
+
+            if [[ "${#ACCESS_KEYS[@]}" -eq 0 ]]; then
+                echo "INFO: No IAM access keys found for $user"
+                ((INFO_COUNT+=1))
+            fi
+
+            for key in "${ACCESS_KEYS[@]}"; do
+                capture \
+                    "Access Key Last Used - $key" \
+                    "$USER_DIR/access-key-${key}-last-used.json" \
+                    aws iam get-access-key-last-used \
+                    --access-key-id "$key"
+            done
+        fi
+
+        # 4.3 Attached User Policies
+        if capture \
+            "Attached User Policies - $user" \
+            "$USER_DIR/attached-policies.json" \
+            aws iam list-attached-user-policies --user-name "$user"; then
+            :
+        fi
+
+        # 4.4 Inline User Policies
+        if capture \
+            "Inline User Policy Names - $user" \
+            "$USER_DIR/inline-policy-names.json" \
+            aws iam list-user-policies --user-name "$user"; then
+
+            mapfile -t USER_POLICIES < <(
+                jq -r '.PolicyNames[]?' "$USER_DIR/inline-policy-names.json"
+            )
+
+            for policy in "${USER_POLICIES[@]}"; do
+                capture \
+                    "Inline User Policy - $policy" \
+                    "$USER_DIR/inline-${policy}.json" \
+                    aws iam get-user-policy \
+                    --user-name "$user" \
+                    --policy-name "$policy"
+            done
+        fi
+    done
+fi
+
+# 5. IAM Roles
+if capture \
+    "IAM Roles Inventory" \
+    "$OUTPUT_DIR/roles.json" \
+    aws iam list-roles; then
+
+    mapfile -t ROLES < <(
+        jq -r '.Roles[]?.RoleName' "$OUTPUT_DIR/roles.json"
+    )
+
+    for role in "${ROLES[@]}"; do
+
+        ROLE_DIR="$OUTPUT_DIR/roles/$role"
+        mkdir -p "$ROLE_DIR"
+
+        echo
+        echo "------------------------------------------"
+        echo "Role: $role"
+        echo "------------------------------------------"
+
+        # 5.1 Role Details and Trust Policy
+        capture \
+            "Role Details and Trust Policy - $role" \
+            "$ROLE_DIR/role.json" \
+            aws iam get-role --role-name "$role"
+
+        # 5.2 Attached Role Policies
+        capture \
+            "Attached Role Policies - $role" \
+            "$ROLE_DIR/attached-policies.json" \
+            aws iam list-attached-role-policies --role-name "$role"
+
+        # 5.3 Inline Role Policies
+        if capture \
+            "Inline Role Policy Names - $role" \
+            "$ROLE_DIR/inline-policy-names.json" \
+            aws iam list-role-policies --role-name "$role"; then
+
+            mapfile -t ROLE_POLICIES < <(
+                jq -r '.PolicyNames[]?' "$ROLE_DIR/inline-policy-names.json"
+            )
+
+            for policy in "${ROLE_POLICIES[@]}"; do
+                capture \
+                    "Inline Role Policy - $policy" \
+                    "$ROLE_DIR/inline-${policy}.json" \
+                    aws iam get-role-policy \
+                    --role-name "$role" \
+                    --policy-name "$policy"
+            done
+        fi
+    done
+fi
+
+# 6. Collection Metadata
+cat > "$OUTPUT_DIR/collection-metadata.json" <<META
+{
+  "assessment": "CloudNova IAM Evidence Collection",
+  "collection_timestamp_utc": "$TIMESTAMP",
+  "evidence_type": "SIMULATED",
+  "source": "Mock AWS CLI",
+  "audit_period_months": 6,
+  "collection_scope": [
+    "AWS Account Identity",
+    "IAM Account Summary",
+    "Account Password Policy",
+    "IAM Users",
+    "MFA Devices",
+    "Access Keys",
+    "Access Key Last Used",
+    "Attached User Policies",
+    "Inline User Policies",
+    "IAM Roles",
+    "Role Trust Policies",
+    "Attached Role Policies",
+    "Inline Role Policies"
+  ],
+  "limitation": "This collection represents a simulated point-in-time snapshot. It does not establish historical control operation over the six-month audit period."
+}
+META
+
+# 7. Summary
 echo
-echo "======================================"
-echo " Assessment Summary"
-echo "======================================"
-echo "Successful checks: $SUCCESS"
-echo "Failed checks:     $FAILED"
-echo "Not applicable:    $NOT_APPLICABLE"
-echo "Evidence directory: $OUTPUT_DIR"
+echo "=========================================="
+echo " IAM Evidence Collection Summary"
+echo "=========================================="
+echo "PASS:     $PASS_COUNT"
+echo "FINDING:  $FINDING_COUNT"
+echo "INFO:     $INFO_COUNT"
+echo "ERROR:    $ERROR_COUNT"
+echo "Evidence: $OUTPUT_DIR"
+echo
+echo "Collection completed."
+echo "Note: Collection success does not mean SOC 2 compliance."
