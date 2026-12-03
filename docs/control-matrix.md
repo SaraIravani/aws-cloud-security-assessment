@@ -1,18 +1,66 @@
-
 # Security Control Matrix
 
-| Control ID | Service | Security Control | Expected Result | Evidence |
+## 1. Purpose
+
+This matrix maps the technical checks implemented or planned in the CloudNova mock-based portfolio assessment to their expected outcomes and evidence sources. It is an assessment aid, not a formal audit program or a declaration of SOC 2 compliance.
+
+A control result must be based on collected evidence and reviewed in context. The existence of an evidence file alone does not mean that a control passed.
+
+## 2. IAM Controls
+
+| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
 |---|---|---|---|---|
-| IAM-01 | IAM | MFA | Human users have MFA enabled | IAM MFA report |
-| IAM-02 | IAM | Least Privilege | Permissions follow least privilege | IAM policy review |
-| S3-01 | S3 | Public Access | Public access is blocked | S3 configuration |
-| S3-02 | S3 | Encryption | Default encryption is enabled | Encryption report |
-| CT-01 | CloudTrail | Trail Status | Trail logging is enabled | Trail configuration |
-| CT-02 | CloudTrail | Management Events | Management events are recorded | Event selectors |
+| IAM-01 | MFA registration | Review whether each in-scope IAM user has an MFA device registered; determine applicability for service users separately | `users/<user>/mfa-devices.json` | Collection implemented |
+| IAM-02 | Password policy | Review account password settings against documented organizational requirements | `password-policy.json` | Collection implemented |
+| IAM-03 | User and group inventory | Identify IAM users, groups, and user-to-group memberships | `users.json`, `groups.json`, `users/<user>/groups.json` | Collection implemented |
+| IAM-04 | Access-key hygiene | Review key inventory and last-used metadata for age, activity, and business need | `users/<user>/access-keys.json`, `access-key-*-last-used.json` | Collection implemented |
+| IAM-05 | Attached policy review | Identify managed policies attached to users and roles; review permission documents when available | `attached-policies.json` | Names and ARNs collected; managed policy documents pending |
+| IAM-06 | Inline policy review | Review inline user and role policy documents for broad or unnecessary permissions | `inline-*.json` | Collection implemented |
+| IAM-07 | Role trust relationships | Review trusted principals and conditions for role assumption | `roles/<role>/role.json` | Collection implemented |
+| IAM-08 | Effective permissions | Evaluate effective permissions across identity/resource policies, boundaries, session policies, SCPs, and explicit denies | Multiple policy and account sources | Not implemented |
 
-## Assessment Status
+## 3. S3 Controls
 
-All controls will initially be marked as Not Assessed.
+| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
+|---|---|---|---|---|
+| S3-01 | Public Access Block | Verify all four bucket-level Public Access Block settings | `<bucket>/public-access-block.json` | Collection and scripted evaluation implemented |
+| S3-02 | Default encryption | Review the bucket's default server-side encryption configuration | `<bucket>/encryption.json` | Collection implemented |
+| S3-03 | Versioning | Review whether versioning is enabled, suspended, or not configured | `<bucket>/versioning.json` | Collection and scripted evaluation implemented |
+| S3-04 | Bucket policy public status | Review whether AWS classifies the bucket policy as public | `<bucket>/policy-status.json` | Collection and scripted evaluation implemented |
+| S3-05 | Object ownership | Review bucket ownership controls and ACL-related configuration | `<bucket>/ownership-controls.json` | Collection implemented |
 
-Assessment results will be updated after evidence collection.
+## 4. CloudTrail Controls
 
+| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
+|---|---|---|---|---|
+| CT-01 | Multi-Region trail | Review whether the trail covers multiple AWS regions | `trail-details.json` | Collection and scripted evaluation implemented |
+| CT-02 | Logging status | Verify whether each trail is actively logging | `<trail>-status.json` | Collection and scripted evaluation implemented |
+| CT-03 | Management events | Review management event selectors and read/write coverage | `<trail>-selectors.json` | Collection and scripted evaluation implemented |
+| CT-04 | Log file validation | Review whether log file integrity validation is enabled | `trail-details.json` | Collection and scripted evaluation implemented |
+| CT-05 | KMS encryption | Review whether a KMS key is configured for trail log encryption | `trail-details.json` | Configuration inspection implemented |
+| CT-06 | S3 log destination | Verify that a destination bucket is configured | `trail-details.json` | Configuration inspection implemented |
+| CT-07 | Destination bucket public access | Review all four Public Access Block settings on the destination bucket | `<bucket>-public-access.json` | Collection and scripted evaluation implemented |
+| CT-08 | Destination bucket policy | Review the public status of the destination bucket policy | `<bucket>-policy-status.json` | Collection and scripted evaluation implemented |
+| CT-09 | S3 object data events | Review whether S3 object-level data events are selected | `<trail>-data-events.json` | Collection and scripted evaluation implemented |
+
+## 5. Result Classification
+
+| Result | Interpretation |
+|---|---|
+| PASS | The specific scripted criterion was met based on available evidence |
+| FINDING | The evidence indicates a condition that requires investigation or remediation |
+| INFO | The condition is informational or the available evidence is insufficient to classify it |
+| ERROR | The evidence collection operation failed |
+
+The assessment must not convert an ERROR into a security finding without additional evidence. A missing configuration may be a finding when the script can establish that it is absent; an access or service error is generally a collection limitation.
+
+## 6. SOC 2 Reference and Limitations
+
+The control areas may be used as technical inputs when discussing relevant SOC 2 Trust Services Criteria with an organization's audit or compliance team. This mapping is illustrative only.
+
+- It does not establish that a SOC 2 criterion is satisfied.
+- It does not replace organizational policies, risk assessment, control-owner interviews, or auditor procedures.
+- A point-in-time mock snapshot cannot demonstrate that a control operated throughout a review period.
+- Mock evidence is synthetic and cannot substantiate the security posture of a real AWS environment.
+
+Control status should be populated from a specific assessment run and reviewed findings. Do not mark a control compliant solely because its collection script completed successfully.
