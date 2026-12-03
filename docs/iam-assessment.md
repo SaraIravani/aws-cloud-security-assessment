@@ -2,98 +2,164 @@
 
 ## 1. Overview
 
-The IAM Security Assessment is the first assessment module of the CloudNova AWS Cloud Security Assessment project.
+The IAM module is part of the CloudNova AWS Cloud Security Assessment portfolio project. CloudNova is a fictional organization used to demonstrate a repeatable technical assessment workflow.
 
-Its purpose is to collect information about AWS Identity and Access Management (IAM) configurations and identify potential access-control security gaps.
+The module collects IAM configuration evidence and performs a limited set of configuration checks. The current repository implementation is designed to run against the project's local Mock AWS CLI fixtures. It does not connect to an AWS account or create, modify, or delete AWS resources.
 
-The assessment uses AWS CLI read-only API operations. It does not create, modify, or delete AWS resources.
+This is a technical assessment demonstration, not a formal audit or a statement of SOC 2 compliance.
 
-## 2. Assessment Scope
+## 2. Objectives
 
-The current script performs the following checks:
+- Inventory IAM users, groups, and roles.
+- Review user-to-group membership.
+- collect MFA device and access-key metadata for IAM users.
+- Retrieve account-level IAM information and password policy.
+- Collect attached-policy references and inline policy documents.
+- Capture role trust-policy configuration.
+- Preserve timestamped JSON evidence for repeatable analysis.
+- Identify potential configuration concerns without treating every collection error as a security finding.
 
-| Check | AWS CLI operation | Purpose |
+## 3. Current Collection Scope
+
+The current `scripts/iam-assessment.sh` implementation collects the following information:
+
+| Area | AWS CLI operation | Evidence / purpose |
 |---|---|---|
-| Account identity | `aws sts get-caller-identity` | Identify the AWS account and the active caller |
-| Password policy | `aws iam get-account-password-policy` | Retrieve the IAM account password policy |
-| IAM users | `aws iam list-users` | Enumerate IAM users |
-| IAM roles | `aws iam list-roles` | Enumerate IAM roles |
-| Account summary | `aws iam get-account-summary` | Retrieve account-level IAM security indicators |
+| Caller identity | `sts get-caller-identity` | Account and caller context |
+| Account summary | `iam get-account-summary` | Account-level IAM summary |
+| Password policy | `iam get-account-password-policy` | Account password-policy settings |
+| Group inventory | `iam list-groups` | IAM group inventory |
+| User inventory | `iam list-users` | IAM user inventory |
+| Group membership | `iam list-groups-for-user` | Groups associated with each user |
+| MFA devices | `iam list-mfa-devices` | MFA devices registered to each user |
+| Access keys | `iam list-access-keys` | Access-key metadata |
+| Access-key usage | `iam get-access-key-last-used` | Last-used information for discovered keys |
+| Attached user policies | `iam list-attached-user-policies` | Attached policy names and ARNs |
+| Inline user policy names | `iam list-user-policies` | Inline policy inventory |
+| Inline user policy documents | `iam get-user-policy` | Inline user policy JSON |
+| Role inventory | `iam list-roles` | IAM role inventory |
+| Role details and trust policy | `iam get-role` | Role configuration and trust relationship |
+| Attached role policies | `iam list-attached-role-policies` | Attached policy names and ARNs |
+| Inline role policy names | `iam list-role-policies` | Inline role policy inventory |
+| Inline role policy documents | `iam get-role-policy` | Inline role policy JSON |
 
-## 3. Architecture and Execution Flow
+### Managed policy document collection
 
-```text
-        AWS Account
-             |
-             v
-     IAM Assessment Script
-     scripts/iam-assessment.sh
-             |
-             v
-      AWS CLI Read-only Calls
-             |
-             v
-      Assessment Results
-             |
-             v
-        evidence/iam/
-```
+The current version of the script on GitHub collects attached managed-policy names and ARNs. It does **not yet retrieve** managed-policy metadata with `iam get-policy` or policy-version documents with `iam get-policy-version`.
 
-## 4. Running the Assessment
+Those API operations are the next implementation step. Until that code is merged into the repository, managed-policy documents must not be described as collected evidence.
 
-Run the script from the repository root:
+## 4. Evidence Layout
 
-```bash
-bash scripts/iam-assessment.sh
-```
-
-Check the script syntax:
-
-```bash
-bash -n scripts/iam-assessment.sh
-```
-
-The script requires:
-- AWS CLI installed and available in PATH.
-- Valid AWS credentials or an authenticated AWS profile.
-- Sufficient IAM read permissions for the requested API operations.
-
-## 5. Evidence Collection
-
-The script stores assessment outputs in:
+Each execution creates a UTC timestamped directory:
 
 ```text
 evidence/
 └── iam/
+    └── YYYYMMDDTHHMMSSZ/
+        ├── account-identity.json
+        ├── account-summary.json
+        ├── password-policy.json
+        ├── groups.json
+        ├── users.json
+        ├── roles.json
+        ├── collection-metadata.json
+        ├── users/
+        │   └── <user-name>/
+        │       ├── groups.json
+        │       ├── mfa-devices.json
+        │       ├── access-keys.json
+        │       ├── access-key-<key-id>-last-used.json
+        │       ├── attached-policies.json
+        │       ├── inline-policy-names.json
+        │       └── inline-<policy-name>.json
+        └── roles/
+            └── <role-name>/
+                ├── role.json
+                ├── attached-policies.json
+                ├── inline-policy-names.json
+                └── inline-<policy-name>.json
 ```
 
-Evidence files are kept locally and excluded from Git commits to avoid accidentally publishing AWS account information or other sensitive data.
+The exact files depend on the resources returned by the Mock AWS CLI and on whether individual API calls succeed. Evidence output is generated locally and is excluded from Git to avoid publishing account or configuration data.
 
-The repository contains an `evidence/.gitkeep` file to preserve the evidence directory structure.
+## 5. Execution
 
-## 6. Error Handling and Assessment Limitations
+Run commands from the repository root. The IAM module must use the repository's local mock executable:
 
-The script reports the status of individual checks and distinguishes successful operations, failed operations, and checks that are not applicable.
+```bash
+bash -n scripts/iam-assessment.sh
 
-Important considerations:
+PATH="$PWD/tests/iam-mock-bin:$PATH" \
+  bash scripts/iam-assessment.sh
+```
 
-- An access-denied error does not prove that a security control is misconfigured.
-- A missing IAM password policy should be investigated as a potential finding, not treated as a successful check.
-- IAM account password policies apply to IAM users. They do not govern authentication for users signing in through AWS IAM Identity Center.
-- Listing IAM users and roles does not provide a complete assessment of their effective permissions.
-- Further analysis of attached policies, inline policies, access keys, and role trust relationships may be required.
+Prerequisites:
 
-## 7. Security and Cost Considerations
+- Bash
+- AWS CLI-compatible local mock executable at `tests/iam-mock-bin/aws`
+- `jq`
 
-- The current IAM assessment is designed around read-only AWS API operations.
-- It does not deploy or modify AWS infrastructure.
-- No Terraform apply operation is required to run this assessment.
-- AWS API usage and any associated costs depend on the services and account configuration.
+Do not remove the mock directory from the front of `PATH`. Do not run this project against real AWS credentials or a real AWS account. The mock fixtures are synthetic test data.
 
-## 8. Current Status and Next Steps
+## 6. Result Categories
 
-**Completed in the current implementation:**
-- Initial IAM assessment script.
-- Basic AWS account and IAM information collection.
-- Local evidence directory structure.
-- Terraform foundation for the broader project.
+| Status | Meaning |
+|---|---|
+| PASS | The collection operation succeeded or the specific scripted check passed |
+| FINDING | A condition identified by the script requires review |
+| INFO | Contextual information that is not automatically treated as a security issue |
+| ERROR | The requested evidence could not be collected |
+
+A successful API call is not proof that the underlying configuration is secure. Likewise, an API error such as AccessDenied is a collection limitation and does not, by itself, prove a security weakness.
+
+## 7. Analysis Considerations
+
+Collected configuration is input to a technical review; it is not a complete effective-permissions analysis.
+
+In particular:
+
+- Attached policy names and ARNs do not reveal the full permission document.
+- Inline policies are collected as documents, but their effective permissions must still be evaluated in context.
+- Effective access can depend on identity policies, resource policies, permissions boundaries, session policies, service control policies, and explicit denies.
+- A role trust policy describes who or what may assume a role; it does not describe the role's permissions.
+- MFA device presence is not a complete assessment of all authentication paths or console access.
+- Access-key metadata and last-used data should be interpreted with workload context and organizational requirements.
+- A password policy applies to IAM users and does not govern IAM Identity Center authentication.
+
+Managed policy document retrieval and deeper permission analysis remain follow-up work.
+
+## 8. Security, Cost, and Scope Limitations
+
+- The repository workflow is mock-only and does not make real AWS API requests.
+- No AWS resources are created, changed, or deleted.
+- No Terraform apply is required or permitted for this portfolio demonstration.
+- Mock responses are synthetic fixtures and are not authoritative representations of actual AWS account state or AWS-managed policy documents.
+- A mock run demonstrates script behavior; it is not evidence about a production environment.
+- A timestamped snapshot cannot establish that a control operated consistently over a historical period such as six months.
+- This project does not constitute a formal SOC 2 audit, attestation, certification, or legal compliance opinion.
+
+## 9. Implementation Status
+
+Implemented in the current GitHub version:
+
+- Account identity and IAM account summary collection.
+- Password policy retrieval.
+- IAM group and user inventories.
+- User group membership.
+- MFA device and access-key metadata collection.
+- Access-key last-used information.
+- Attached user and role policy name/ARN collection.
+- Inline user and role policy document collection.
+- IAM role details and trust-policy collection.
+- Timestamped local evidence output and collection metadata.
+
+Not yet implemented in the current GitHub version:
+
+- Managed policy metadata retrieval through `iam get-policy`.
+- Default managed policy version document retrieval through `iam get-policy-version`.
+- Complete effective-permissions evaluation.
+
+---
+
+*This document describes the implementation present in the repository. Update it when the corresponding code changes are merged.*
