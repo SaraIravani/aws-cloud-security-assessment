@@ -80,6 +80,21 @@ else
     fi
 fi
 
+
+# 3.1 IAM Groups Inventory
+if capture \
+    "IAM Groups Inventory" \
+    "$OUTPUT_DIR/groups.json" \
+    aws iam list-groups; then
+
+    mapfile -t GROUPS < <(
+        jq -r '.Groups[]?.GroupName' "$OUTPUT_DIR/groups.json"
+    )
+
+    echo "Discovered IAM Groups: ${#GROUPS[@]}"
+fi
+
+
 # 4. IAM Users
 if ! capture \
     "IAM Users Inventory" \
@@ -101,6 +116,24 @@ else
         echo "------------------------------------------"
         echo "User: $user"
         echo "------------------------------------------"
+
+
+        # 4.0 User Group Membership
+        if capture \
+            "Group Membership - $user" \
+            "$USER_DIR/groups.json" \
+            aws iam list-groups-for-user --user-name "$user"; then
+
+            GROUP_COUNT=$(jq '.Groups | length' "$USER_DIR/groups.json")
+
+            if [[ "$GROUP_COUNT" -eq 0 ]]; then
+                echo "INFO: User $user is not a member of any IAM Group"
+                ((INFO_COUNT+=1))
+            else
+                echo "INFO: User $user belongs to $GROUP_COUNT IAM Group(s)"
+            fi
+        fi
+
 
         # 4.1 MFA Devices
         if capture \
@@ -240,6 +273,8 @@ cat > "$OUTPUT_DIR/collection-metadata.json" <<META
     "IAM Account Summary",
     "Account Password Policy",
     "IAM Users",
+    "IAM Groups",
+    "User Group Membership",
     "MFA Devices",
     "Access Keys",
     "Access Key Last Used",

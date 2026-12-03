@@ -316,6 +316,185 @@ JSON
 JSON
         ;;
 
+
+    # ----------------------------------------
+    # 15. IAM Groups Inventory
+    # ----------------------------------------
+
+    "iam list-groups --output json"*)
+        cat <<'JSON'
+{
+  "Groups": [
+    {
+      "Path": "/",
+      "GroupName": "ApplicationDeployers",
+      "GroupId": "AGPAEXAMPLEDEPLOYERS",
+      "Arn": "arn:aws:iam::123456789012:group/ApplicationDeployers",
+      "CreateDate": "2025-10-12T10:00:00Z"
+    }
+  ]
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 16. User Group Membership
+    # ----------------------------------------
+
+    *"iam list-groups-for-user --user-name sara-admin"*)
+        cat <<'JSON'
+{
+  "Groups": []
+}
+JSON
+        ;;
+
+    *"iam list-groups-for-user --user-name app-deployer"*)
+        cat <<'JSON'
+{
+  "Groups": [
+    {
+      "Path": "/",
+      "GroupName": "ApplicationDeployers",
+      "GroupId": "AGPAEXAMPLEDEPLOYERS",
+      "Arn": "arn:aws:iam::123456789012:group/ApplicationDeployers"
+    }
+  ]
+}
+JSON
+        ;;
+
+
+
+    # ----------------------------------------
+    # 17. Managed Policy Metadata
+    # ----------------------------------------
+
+    *"iam get-policy --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess"*)
+        cat <<'JSON'
+{
+  "Policy": {
+    "PolicyName": "ReadOnlyAccess",
+    "PolicyId": "ANPAEXAMPLEREADONLY",
+    "Arn": "arn:aws:iam::aws:policy/ReadOnlyAccess",
+    "DefaultVersionId": "v1",
+    "AttachmentCount": 1,
+    "IsAttachable": true
+  }
+}
+JSON
+        ;;
+
+    *"iam get-policy --policy-arn arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy"*)
+        cat <<'JSON'
+{
+  "Policy": {
+    "PolicyName": "ApplicationDeploymentPolicy",
+    "PolicyId": "ANPAEXAMPLEAPPDEPLOY",
+    "Arn": "arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy",
+    "DefaultVersionId": "v1",
+    "AttachmentCount": 1,
+    "IsAttachable": true
+  }
+}
+JSON
+        ;;
+
+    *"iam get-policy --policy-arn arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"*)
+        cat <<'JSON'
+{
+  "Policy": {
+    "PolicyName": "AmazonS3ReadOnlyAccess",
+    "PolicyId": "ANPAEXAMPLES3READONLY",
+    "Arn": "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess",
+    "DefaultVersionId": "v1",
+    "AttachmentCount": 1,
+    "IsAttachable": true
+  }
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 18. Managed Policy Documents
+    # ----------------------------------------
+
+    *"iam get-policy-version --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess --version-id v1"*)
+        cat <<'JSON'
+{
+  "PolicyVersion": {
+    "VersionId": "v1",
+    "IsDefaultVersion": true,
+    "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:Get*",
+            "s3:List*"
+          ],
+          "Resource": "*"
+        }
+      ]
+    }
+  }
+}
+JSON
+        ;;
+
+    *"iam get-policy-version --policy-arn arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy --version-id v1"*)
+        cat <<'JSON'
+{
+  "PolicyVersion": {
+    "VersionId": "v1",
+    "IsDefaultVersion": true,
+    "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject"
+          ],
+          "Resource": "arn:aws:s3:::mock-application-logs/*"
+        }
+      ]
+    }
+  }
+}
+JSON
+        ;;
+
+    *"iam get-policy-version --policy-arn arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess --version-id v1"*)
+        cat <<'JSON'
+{
+  "PolicyVersion": {
+    "VersionId": "v1",
+    "IsDefaultVersion": true,
+    "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:ListBucket"
+          ],
+          "Resource": [
+            "arn:aws:s3:::mock-security-logs",
+            "arn:aws:s3:::mock-security-logs/*"
+          ]
+        }
+      ]
+    }
+  }
+}
+JSON
+        ;;
+
+
     # ----------------------------------------
     # Unsupported Command
     # ----------------------------------------
