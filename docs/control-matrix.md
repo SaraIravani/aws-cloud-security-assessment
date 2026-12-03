@@ -1,14 +1,16 @@
-# Security Control Matrix
+# Security Control Assessment Matrix
 
 ## 1. Purpose
 
-This matrix maps the technical checks implemented or planned in the CloudNova mock-based portfolio assessment to their expected outcomes and evidence sources. It is an assessment aid, not a formal audit program or a declaration of SOC 2 compliance.
+This matrix is the assessment workpaper used to connect each technical control objective to its review criteria, evidence source, and implementation status for the CloudNova AWS Cloud Security Assessment.
 
-A control result must be based on collected evidence and reviewed in context. The existence of an evidence file alone does not mean that a control passed.
+It supports traceability between collection activities, technical observations, findings, and remediation recommendations. It is not a formal audit program or a declaration of SOC 2 compliance.
 
-## 2. IAM Controls
+The current assessment environment is simulated using local Mock AWS CLI fixtures. Results from these fixtures are for workflow validation and training; they are not observations from a live customer AWS account.
 
-| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
+## 2. IAM Control Areas
+
+| Control ID | Control area | Assessment criteria | Primary evidence | Implementation status |
 |---|---|---|---|---|
 | IAM-01 | MFA registration | Review whether each in-scope IAM user has an MFA device registered; determine applicability for service users separately | `users/<user>/mfa-devices.json` | Collection implemented |
 | IAM-02 | Password policy | Review account password settings against documented organizational requirements | `password-policy.json` | Collection implemented |
@@ -19,9 +21,9 @@ A control result must be based on collected evidence and reviewed in context. Th
 | IAM-07 | Role trust relationships | Review trusted principals and conditions for role assumption | `roles/<role>/role.json` | Collection implemented |
 | IAM-08 | Effective permissions | Evaluate effective permissions across identity/resource policies, boundaries, session policies, SCPs, and explicit denies | Multiple policy and account sources | Not implemented |
 
-## 3. S3 Controls
+## 3. S3 Control Areas
 
-| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
+| Control ID | Control area | Assessment criteria | Primary evidence | Implementation status |
 |---|---|---|---|---|
 | S3-01 | Public Access Block | Verify all four bucket-level Public Access Block settings | `<bucket>/public-access-block.json` | Collection and scripted evaluation implemented |
 | S3-02 | Default encryption | Review the bucket's default server-side encryption configuration | `<bucket>/encryption.json` | Collection implemented |
@@ -29,9 +31,9 @@ A control result must be based on collected evidence and reviewed in context. Th
 | S3-04 | Bucket policy public status | Review whether AWS classifies the bucket policy as public | `<bucket>/policy-status.json` | Collection and scripted evaluation implemented |
 | S3-05 | Object ownership | Review bucket ownership controls and ACL-related configuration | `<bucket>/ownership-controls.json` | Collection implemented |
 
-## 4. CloudTrail Controls
+## 4. CloudTrail Control Areas
 
-| Control ID | Control area | Assessment criteria | Primary evidence | Current implementation |
+| Control ID | Control area | Assessment criteria | Primary evidence | Implementation status |
 |---|---|---|---|---|
 | CT-01 | Multi-Region trail | Review whether the trail covers multiple AWS regions | `trail-details.json` | Collection and scripted evaluation implemented |
 | CT-02 | Logging status | Verify whether each trail is actively logging | `<trail>-status.json` | Collection and scripted evaluation implemented |
@@ -43,24 +45,38 @@ A control result must be based on collected evidence and reviewed in context. Th
 | CT-08 | Destination bucket policy | Review the public status of the destination bucket policy | `<bucket>-policy-status.json` | Collection and scripted evaluation implemented |
 | CT-09 | S3 object data events | Review whether S3 object-level data events are selected | `<trail>-data-events.json` | Collection and scripted evaluation implemented |
 
-## 5. Result Classification
+## 5. Assessment Result Classification
 
-| Result | Interpretation |
-|---|---|
-| PASS | The specific scripted criterion was met based on available evidence |
-| FINDING | The evidence indicates a condition that requires investigation or remediation |
-| INFO | The condition is informational or the available evidence is insufficient to classify it |
-| ERROR | The evidence collection operation failed |
+| Result | Interpretation | Workpaper treatment |
+|---|---|---|
+| PASS | The specific scripted criterion was met based on available evidence | Reference the supporting evidence and record the check result |
+| FINDING | The evidence indicates a condition requiring investigation or remediation | Create a finding with impact, recommendation, and validation steps |
+| INFO | Contextual information or evidence insufficient for a conclusion | Retain as reviewer context |
+| ERROR | The evidence collection operation failed | Record an evidence limitation and investigate the collection failure |
 
-The assessment must not convert an ERROR into a security finding without additional evidence. A missing configuration may be a finding when the script can establish that it is absent; an access or service error is generally a collection limitation.
+An ERROR must not automatically be reported as a security finding. A missing configuration may be a finding when the evidence establishes that it is absent; an access or service error is generally a collection limitation.
 
-## 6. SOC 2 Reference and Limitations
+## 6. Findings Traceability
+
+Each finding should be traceable to:
+
+- A control ID and assessment criterion.
+- The affected resource or identity.
+- The exact evidence file and relevant fields.
+- The observed configuration.
+- The potential security impact.
+- A practical remediation recommendation.
+- A validation step to confirm remediation.
+
+The matrix describes review coverage; it does not mean that every control has passed. Implementation status and assessment result are separate concepts.
+
+## 7. SOC 2 Reference and Limitations
 
 The control areas may be used as technical inputs when discussing relevant SOC 2 Trust Services Criteria with an organization's audit or compliance team. This mapping is illustrative only.
 
 - It does not establish that a SOC 2 criterion is satisfied.
 - It does not replace organizational policies, risk assessment, control-owner interviews, or auditor procedures.
-- A point-in-time mock snapshot cannot demonstrate that a control operated throughout a review period.
-- Mock evidence is synthetic and cannot substantiate the security posture of a real AWS environment.
+- A point-in-time snapshot cannot demonstrate that a control operated throughout a review period.
+- Synthetic mock evidence cannot substantiate the security posture of a real AWS environment.
 
 Control status should be populated from a specific assessment run and reviewed findings. Do not mark a control compliant solely because its collection script completed successfully.
