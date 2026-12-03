@@ -1,70 +1,69 @@
-
 # AWS Cloud Security Assessment Architecture
 
 ## 1. Project Overview
 
-This project simulates a cloud security assessment for a company
-named CloudNova.
+This independent portfolio project simulates a technical security assessment for CloudNova, a fictional software company.
 
-The objective is to review selected AWS security configurations,
-identify potential security gaps, and collect technical evidence
-to support an internal security and compliance review.
+The goal is to demonstrate selected AWS configuration checks, structured evidence collection, result classification, and security documentation. The project is intentionally executed with local Mock AWS CLI fixtures; it does not connect to a real AWS account.
 
 ## 2. Architecture Scope
 
-The assessment focuses on three AWS services:
+The assessment modules cover three AWS service areas:
 
-- IAM: Identity and access management.
-- S3: Storage security and data protection.
-- CloudTrail: AWS API activity logging.
+- **IAM:** users, groups, roles, MFA metadata, access keys, password policy, and policy configuration.
+- **S3:** bucket discovery, public access restrictions, encryption, versioning, policy public status, and ownership controls.
+- **CloudTrail:** trail configuration, logging state, management events, log validation, encryption configuration, S3 destination settings, and S3 object data events.
 
-The project uses a single AWS test account.
+## 3. Execution and Evidence Flow
 
-## 3. IAM Assessment
+```text
+Synthetic Mock AWS CLI fixtures
+              |
+              v
+      Service assessment scripts
+        |       |       |
+        v       v       v
+       IAM     S3   CloudTrail
+        |       |       |
+        +-------+-------+
+                |
+                v
+     Timestamped local JSON evidence
+                |
+                v
+       Technical review and analysis
+                |
+                v
+       Findings and remediation notes
+                |
+                v
+        Portfolio assessment report
+```
 
-The IAM review covers:
+The mock executable is placed first in `PATH` for each run. The scripts write generated outputs under `evidence/<service>/<timestamp>/`.
 
-- Users, roles, and policies.
-- Least privilege permissions.
-- MFA configuration for human users.
-- Role trust policies.
+## 4. Evidence Handling
 
-## 4. S3 Security Assessment
+- Mock fixtures are test inputs maintained in the repository.
+- Timestamped evidence directories are generated outputs from a particular run.
+- Documentation describes scope, collection methods, assessment criteria, and limitations.
+- Generated evidence is kept local and excluded from Git where it may contain account-like identifiers or configuration details.
 
-The S3 review covers:
+## 5. Tools
 
-- Block Public Access.
-- Server-side encryption.
-- Bucket policies.
-- Access permissions.
+- Bash
+- AWS CLI-compatible local mock executables
+- jq
+- JSON
+- Git and GitHub
+- Markdown
 
-## 5. CloudTrail Assessment
+Terraform files, if present in the repository, are not part of the active mock-only execution workflow. No Terraform apply or AWS resource provisioning is required or intended.
 
-The CloudTrail review covers:
+## 6. Limitations
 
-- Trail configuration.
-- Management event logging.
-- Event history.
-- Evidence of AWS resource changes.
-
-## 6. Evidence Collection
-
-Assessment results will be collected using AWS CLI
-and documented in the project repository.
-
-Evidence will include timestamps, resource context,
-assessment results, and identified security findings.
-
-## 7. Expected Deliverables
-
-- AWS infrastructure configuration using Terraform.
-- Security assessment scripts.
-- Evidence collection outputs.
-- Security findings and remediation tracker.
-- Final assessment report.
-
-## 8. Project Limitations
-
-This is an independent portfolio project using a test AWS environment.
-It is not a formal SOC 2 audit or certification.
-
+- The environment is simulated; findings apply only to the supplied fixtures.
+- The project does not validate a real AWS account.
+- The collected snapshot cannot prove historical control operation.
+- The project does not perform a full effective-permissions analysis.
+- SOC 2 references are illustrative and do not represent an audit, attestation, or certification.
