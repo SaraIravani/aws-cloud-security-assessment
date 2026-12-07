@@ -71,7 +71,7 @@ Use the service-specific mock path exactly as shown in each module's documentati
 
 | Module | Assessment focus | Current implementation |
 |---|---|---|
-| IAM | Users, groups, roles, MFA metadata, access keys, password policy, inline policies, attached policy references, trust policies | Implemented; managed policy document retrieval and effective-permissions analysis remain pending |
+| IAM | Users, groups, roles, MFA metadata, access keys, password policy, inline and managed policies, trust policies | Evidence collection implemented, including managed policy default-version documents; effective-permissions analysis remains pending |
 | S3 | Public Access Block, encryption, versioning, bucket policy public status, ownership controls | Implemented |
 | CloudTrail | Multi-region configuration, logging state, management events, log validation, KMS configuration, S3 destination security, S3 data events, final summary | Implemented |
 
@@ -90,11 +90,12 @@ Current collection includes:
 - MFA device metadata.
 - Access-key metadata and last-used information.
 - Attached user and role policy names and ARNs.
+- Managed policy metadata and default-version policy documents (deduplicated by ARN).
 - Inline user and role policy documents.
 - Role details and trust policies.
 - Timestamped local evidence.
 
-**Remaining implementation:** managed policy metadata and default-version policy documents, plus complete effective-permissions analysis.
+**Remaining analysis:** complete effective-permissions evaluation across identity/resource policies, permissions boundaries, session policies, SCPs, and explicit denies. Managed policy metadata and default-version documents are now included in evidence collection.
 
 - **Script:** `scripts/iam-assessment.sh`
 - **Technical procedure:** [IAM Security Assessment](docs/iam-assessment.md)
@@ -187,7 +188,7 @@ aws-cloud-security-assessment/
 - [x] CloudTrail assessment automation
 - [x] Service-specific technical procedures
 - [x] Local mock fixtures for repeatable testing
-- [ ] IAM managed policy metadata and version-document collection
+- [x] IAM managed policy metadata and default-version document collection
 - [ ] Complete effective-permissions analysis
 - [ ] Consolidated cross-service findings and remediation tracker
 - [ ] Final assessment report and handover package
