@@ -16,7 +16,7 @@ The current assessment environment is simulated using local Mock AWS CLI fixture
 | IAM-02 | Password policy | Review account password settings against documented organizational requirements | `password-policy.json` | Collection implemented |
 | IAM-03 | User and group inventory | Identify IAM users, groups, and user-to-group memberships | `users.json`, `groups.json`, `users/<user>/groups.json` | Collection implemented |
 | IAM-04 | Access-key hygiene | Review key inventory and last-used metadata for age, activity, and business need | `users/<user>/access-keys.json`, `access-key-*-last-used.json` | Collection implemented |
-| IAM-05 | Attached policy review | Identify managed policies attached to users and roles; review permission documents when available | `attached-policies.json` | Names and ARNs collected; managed policy documents pending |
+| IAM-05 | Attached policy review | Identify managed policies attached to users and roles; review their default-version permission documents | `attached-policies.json`, `managed-policies/<policy-arn>/policy-metadata.json`, `default-version.json` | Metadata and default-version document collection implemented; technical policy analysis remains a reviewer task |
 | IAM-06 | Inline policy review | Review inline user and role policy documents for broad or unnecessary permissions | `inline-*.json` | Collection implemented |
 | IAM-07 | Role trust relationships | Review trusted principals and conditions for role assumption | `roles/<role>/role.json` | Collection implemented |
 | IAM-08 | Effective permissions | Evaluate effective permissions across identity/resource policies, boundaries, session policies, SCPs, and explicit denies | Multiple policy and account sources | Not implemented |
