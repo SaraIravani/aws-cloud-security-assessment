@@ -47,6 +47,57 @@ capture() {
     fi
 }
 
+# Managed policies are collected once per unique ARN, even when attached
+# to more than one IAM identity.
+declare -A COLLECTED_MANAGED_POLICIES=()
+
+collect_managed_policy() {
+    local policy_arn="$1"
+    local policy_dir safe_arn version_id
+
+    [[ -n "$policy_arn" ]] || return 0
+
+    if [[ -n "${COLLECTED_MANAGED_POLICIES[$policy_arn]:-}" ]]; then
+        echo "INFO: Managed policy already collected: $policy_arn"
+        return 0
+    fi
+
+    safe_arn=$(printf '%s' "$policy_arn" | tr -c 'A-Za-z0-9_.-' '_')
+    policy_dir="$OUTPUT_DIR/managed-policies/$safe_arn"
+    mkdir -p "$policy_dir"
+
+    echo
+    echo "[POLICY] $policy_arn"
+
+    if ! capture \
+        "Managed Policy Metadata - $policy_arn" \
+        "$policy_dir/policy-metadata.json" \
+        aws iam get-policy --policy-arn "$policy_arn"; then
+        return 1
+    fi
+
+    version_id=$(jq -r '.Policy.DefaultVersionId // empty' "$policy_dir/policy-metadata.json")
+
+    if [[ -z "$version_id" ]]; then
+        echo "ERROR: DefaultVersionId missing for managed policy: $policy_arn"
+        ((ERROR_COUNT+=1))
+        return 1
+    fi
+
+    if ! capture \
+        "Managed Policy Default Version - $policy_arn ($version_id)" \
+        "$policy_dir/default-version.json" \
+        aws iam get-policy-version \
+            --policy-arn "$policy_arn" \
+            --version-id "$version_id"; then
+        return 1
+    fi
+
+    COLLECTED_MANAGED_POLICIES["$policy_arn"]=1
+    echo "INFO: Managed policy metadata and default version collected."
+    return 0
+}
+
 # 1. AWS Account Identity
 capture \
     "AWS Account Identity" \
@@ -181,7 +232,13 @@ else
             "Attached User Policies - $user" \
             "$USER_DIR/attached-policies.json" \
             aws iam list-attached-user-policies --user-name "$user"; then
-            :
+            mapfile -t USER_MANAGED_POLICY_ARNS < <(
+                jq -r '.AttachedPolicies[]?.PolicyArn' "$USER_DIR/attached-policies.json"
+            )
+
+            for policy_arn in "${USER_MANAGED_POLICY_ARNS[@]}"; do
+                collect_managed_policy "$policy_arn"
+            done
         fi
 
         # 4.4 Inline User Policies
@@ -233,10 +290,18 @@ if capture \
             aws iam get-role --role-name "$role"
 
         # 5.2 Attached Role Policies
-        capture \
+        if capture \
             "Attached Role Policies - $role" \
             "$ROLE_DIR/attached-policies.json" \
-            aws iam list-attached-role-policies --role-name "$role"
+            aws iam list-attached-role-policies --role-name "$role"; then
+            mapfile -t ROLE_MANAGED_POLICY_ARNS < <(
+                jq -r '.AttachedPolicies[]?.PolicyArn' "$ROLE_DIR/attached-policies.json"
+            )
+
+            for policy_arn in "${ROLE_MANAGED_POLICY_ARNS[@]}"; do
+                collect_managed_policy "$policy_arn"
+            done
+        fi
 
         # 5.3 Inline Role Policies
         if capture \
@@ -279,10 +344,13 @@ cat > "$OUTPUT_DIR/collection-metadata.json" <<META
     "Access Keys",
     "Access Key Last Used",
     "Attached User Policies",
+    "Managed Policy Metadata",
+    "Managed Policy Default-Version Documents",
     "Inline User Policies",
     "IAM Roles",
     "Role Trust Policies",
     "Attached Role Policies",
+    "Managed Policy Metadata and Default-Version Documents",
     "Inline Role Policies"
   ],
   "limitation": "This collection represents a simulated point-in-time snapshot. It does not establish historical control operation over the six-month audit period."
