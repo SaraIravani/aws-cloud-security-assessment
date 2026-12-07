@@ -145,6 +145,54 @@ if capture \
     echo "Discovered IAM Groups: ${#GROUPS[@]}"
 fi
 
+# 3.2 IAM Group Policies
+# Collect both managed and inline policies for every discovered group.
+for group in "${GROUPS[@]}"; do
+
+    GROUP_DIR="$OUTPUT_DIR/groups/$group"
+    mkdir -p "$GROUP_DIR"
+
+    echo
+    echo "------------------------------------------"
+    echo "Group: $group"
+    echo "------------------------------------------"
+
+    # 3.2.1 Attached Group Managed Policies
+    if capture \
+        "Attached Group Policies - $group" \
+        "$GROUP_DIR/attached-policies.json" \
+        aws iam list-attached-group-policies --group-name "$group"; then
+
+        mapfile -t GROUP_MANAGED_POLICY_ARNS < <(
+            jq -r '.AttachedPolicies[]?.PolicyArn' "$GROUP_DIR/attached-policies.json"
+        )
+
+        for policy_arn in "${GROUP_MANAGED_POLICY_ARNS[@]}"; do
+            collect_managed_policy "$policy_arn"
+        done
+    fi
+
+    # 3.2.2 Group Inline Policy Names and Documents
+    if capture \
+        "Group Inline Policy Names - $group" \
+        "$GROUP_DIR/inline-policy-names.json" \
+        aws iam list-group-policies --group-name "$group"; then
+
+        mapfile -t GROUP_POLICIES < <(
+            jq -r '.PolicyNames[]?' "$GROUP_DIR/inline-policy-names.json"
+        )
+
+        for policy in "${GROUP_POLICIES[@]}"; do
+            capture \
+                "Group Inline Policy - $policy" \
+                "$GROUP_DIR/inline-$policy.json" \
+                aws iam get-group-policy \
+                    --group-name "$group" \
+                    --policy-name "$policy"
+        done
+    fi
+done
+
 
 # 4. IAM Users
 if ! capture \
@@ -340,6 +388,8 @@ cat > "$OUTPUT_DIR/collection-metadata.json" <<META
     "IAM Users",
     "IAM Groups",
     "User Group Membership",
+    "Attached Group Managed Policies",
+    "Group Inline Policy Names and Documents",
     "MFA Devices",
     "Access Keys",
     "Access Key Last Used",
