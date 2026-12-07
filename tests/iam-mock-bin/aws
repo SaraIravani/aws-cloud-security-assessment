@@ -367,7 +367,7 @@ JSON
 
 
     # ----------------------------------------
-    # 17. Managed Policy Metadata
+    # 19. Managed Policy Metadata
     # ----------------------------------------
 
     *"iam get-policy --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess"*)
@@ -416,7 +416,7 @@ JSON
         ;;
 
     # ----------------------------------------
-    # 18. Managed Policy Documents
+    # 20. Managed Policy Documents
     # ----------------------------------------
 
     *"iam get-policy-version --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess --version-id v1"*)
