@@ -116,7 +116,8 @@ A successful API call does not prove that a configuration is secure. An API erro
 
 The collected configuration is input to a technical review; it is not a complete effective-permissions analysis.
 
-- Attached policy names and ARNs identify policy associations but do not provide the full permission document.
+- Managed policy metadata and the default-version document are now collected for attached user and role policies. The collection is deduplicated by policy ARN and stored under `managed-policies/<sanitized-policy-arn>/`.
+- The collected document is the default version at collection time; non-default historical versions are not collected by this step.
 - Inline policy documents must be reviewed for broad permissions, unnecessary actions, and resource scope.
 - Effective access can depend on identity policies, resource policies, permissions boundaries, session policies, service control policies, and explicit denies.
 - A role trust policy describes who or what may assume a role; it does not describe the role's permissions.
@@ -160,15 +161,16 @@ Implemented in the current GitHub version:
 - MFA device and access-key metadata collection.
 - Access-key last-used information.
 - Attached user and role policy name/ARN collection.
+- Managed policy metadata retrieval, including the default version identifier.
+- Default-version managed policy document retrieval, deduplicated by policy ARN.
 - Inline user and role policy document collection.
 - IAM role details and trust-policy collection.
 - Timestamped local evidence output and collection metadata.
 
 Remaining engineering work:
 
-- Managed policy metadata retrieval through `iam get-policy`.
-- Default managed policy version document retrieval through `iam get-policy-version`.
-- Complete effective-permissions evaluation.
+- Complete effective-permissions evaluation across identity policies, resource policies, permissions boundaries, session policies, SCPs, and explicit denies.
+- Add automated policy-document review checks only after defining clear criteria and handling policy variables/conditions safely.
 
 ---
 
