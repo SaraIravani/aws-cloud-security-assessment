@@ -133,21 +133,22 @@ fi
 
 
 # 3.1 IAM Groups Inventory
+IAM_GROUPS=()
 if capture \
     "IAM Groups Inventory" \
     "$OUTPUT_DIR/groups.json" \
     aws iam list-groups; then
 
-    mapfile -t GROUPS < <(
+    mapfile -t IAM_GROUPS < <(
         jq -r '.Groups[]?.GroupName' "$OUTPUT_DIR/groups.json"
     )
 
-    echo "Discovered IAM Groups: ${#GROUPS[@]}"
+    echo "Discovered IAM Groups: ${#IAM_GROUPS[@]}"
 fi
 
 # 3.2 IAM Group Policies
 # Collect both managed and inline policies for every discovered group.
-for group in "${GROUPS[@]}"; do
+for group in "${IAM_GROUPS[@]}"; do
 
     GROUP_DIR="$OUTPUT_DIR/groups/$group"
     mkdir -p "$GROUP_DIR"
