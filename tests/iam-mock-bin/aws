@@ -367,6 +367,30 @@ JSON
 
 
     # ----------------------------------------
+    # 17. Group Managed Policies
+    # ----------------------------------------
+
+    *"iam list-attached-group-policies --group-name ApplicationDeployers"*)
+        cat <<'JSON'
+{
+  "AttachedPolicies": []
+}
+JSON
+        ;;
+
+    # ----------------------------------------
+    # 18. Group Inline Policies
+    # ----------------------------------------
+
+    *"iam list-group-policies --group-name ApplicationDeployers"*)
+        cat <<'JSON'
+{
+  "PolicyNames": []
+}
+JSON
+        ;;
+
+    # ----------------------------------------
     # 19. Managed Policy Metadata
     # ----------------------------------------
 
