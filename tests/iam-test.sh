@@ -8,7 +8,7 @@ ASSESSMENT_SCRIPT="$ROOT_DIR/scripts/iam-assessment.sh"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
-for tool in bash jq; do
+for tool in bash jq sha256sum awk cut tr; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "FAIL: required test dependency '$tool' is missing" >&2
         exit 1
@@ -91,5 +91,28 @@ set -e
     echo "FAIL: unsupported mock command should exit 252, got $mock_status" >&2
     exit 1
 }
+
+# The same managed policy is attached to both app-deployer and its group.
+# It must be collected once by ARN, while all three unique policies are retained.
+managed_policy_count="$(find "$EVIDENCE_DIR/managed-policies" -mindepth 2 -maxdepth 2 -type f -name 'policy-metadata.json' | wc -l)"
+[[ "$managed_policy_count" -eq 3 ]] || {
+    echo "FAIL: expected three unique managed policies, got $managed_policy_count" >&2
+    exit 1
+}
+
+for expected_arn in "arn:aws:iam::aws:policy/ReadOnlyAccess" "arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy" "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"; do
+    matched_dir=""
+    while IFS= read -r metadata_file; do
+        if jq -e --arg arn "$expected_arn" '.Policy.Arn == $arn' "$metadata_file" >/dev/null; then
+            matched_dir="$(dirname "$metadata_file")"
+            break
+        fi
+    done < <(find "$EVIDENCE_DIR/managed-policies" -type f -name 'policy-metadata.json' -print)
+
+    [[ -n "$matched_dir" && -s "$matched_dir/default-version.json" ]] || {
+        echo "FAIL: metadata/default version missing for managed policy: $expected_arn" >&2
+        exit 1
+    }
+done
 
 echo "PASS: IAM syntax, mock collection, expected finding count, evidence files, JSON validity, and unsupported-command handling"
