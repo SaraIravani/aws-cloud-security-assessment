@@ -373,7 +373,12 @@ JSON
     *"iam list-attached-group-policies --group-name ApplicationDeployers"*)
         cat <<'JSON'
 {
-  "AttachedPolicies": []
+  "AttachedPolicies": [
+    {
+      "PolicyName": "ApplicationDeploymentPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy"
+    }
+  ]
 }
 JSON
         ;;
@@ -385,7 +390,28 @@ JSON
     *"iam list-group-policies --group-name ApplicationDeployers"*)
         cat <<'JSON'
 {
-  "PolicyNames": []
+  "PolicyNames": [
+    "ApplicationDeployersBucketLocation"
+  ]
+}
+JSON
+        ;;
+
+    *"iam get-group-policy --group-name ApplicationDeployers --policy-name ApplicationDeployersBucketLocation"*)
+        cat <<'JSON'
+{
+  "GroupName": "ApplicationDeployers",
+  "PolicyName": "ApplicationDeployersBucketLocation",
+  "PolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": "s3:GetBucketLocation",
+        "Resource": "arn:aws:s3:::mock-application-logs"
+      }
+    ]
+  }
 }
 JSON
         ;;
@@ -417,7 +443,7 @@ JSON
     "PolicyId": "ANPAEXAMPLEAPPDEPLOY",
     "Arn": "arn:aws:iam::123456789012:policy/ApplicationDeploymentPolicy",
     "DefaultVersionId": "v1",
-    "AttachmentCount": 1,
+    "AttachmentCount": 2,
     "IsAttachable": true
   }
 }
