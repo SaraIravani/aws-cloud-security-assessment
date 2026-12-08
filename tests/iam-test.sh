@@ -125,15 +125,13 @@ if IAM_MOCK_FAIL_MATCH="iam get-account-summary" \
     exit 1
 fi
 
-grep -q '^ERROR:    1
- error-run.log || {
+grep -Fq "ERROR:    1" error-run.log || {
     cat error-run.log
     echo "FAIL: injected collection failure was not counted" >&2
     exit 1
 }
 
-grep -q '^Collection completed with errors\.
- error-run.log || {
+grep -Fq "Collection completed with errors." error-run.log || {
     cat error-run.log
     echo "FAIL: collection error summary was not printed" >&2
     exit 1
