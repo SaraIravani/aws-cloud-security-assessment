@@ -114,6 +114,12 @@ for expected_arn in "arn:aws:iam::aws:policy/ReadOnlyAccess" "arn:aws:iam::12345
     }
 done
 
+jq -e '.collection_scope | index("Inline Group Policies") != null' "$EVIDENCE_DIR/collection-metadata.json" >/dev/null
+[[ "$(jq '[.collection_scope[] | select(. == "Attached Group Managed Policies")] | length' "$EVIDENCE_DIR/collection-metadata.json")" -eq 1 ]] || {
+    echo "FAIL: group managed policy scope must be listed exactly once" >&2
+    exit 1
+}
+
 # Verify that a collection command failure is reflected in the process exit code.
 mkdir -p "$TEMP_DIR/error-case"
 cd "$TEMP_DIR/error-case"
