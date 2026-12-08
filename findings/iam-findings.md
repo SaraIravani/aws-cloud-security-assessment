@@ -54,7 +54,7 @@ The evidence paths below are relative to one generated directory under `evidence
 - **Validation:** confirm credential ownership and storage; test the replacement workload role; revoke the old key only after the owner confirms migration.
 - **Caveat:** no credential-rotation standard or secret-storage evidence is present in this fixture. Key age alone is therefore a review trigger, not proof of a policy violation.
 
-### IAM-F-004 — app-deployer receives duplicate S3 object permissions from two policy sources
+### IAM-F-004 — app-deployer receives duplicate S3 object permissions through direct, group, and inline policy sources
 
 - **Priority:** Low (simulation)
 - **Affected identity:** `app-deployer`
@@ -63,7 +63,7 @@ The evidence paths below are relative to one generated directory under `evidence
 - **Security relevance:** the duplicate grants do not, by themselves, increase the union of permissions, but they create unnecessary policy overlap and make future changes harder to review.
 - **Recommendation:** confirm which policy source is intended to own the permission and consolidate the duplicate grant after checking deployment dependencies.
 - **Validation:** inspect the final attached and inline policy set and verify that the deployment workflow retains only the required access.
-- **Caveat:** the mock shows identical action/resource grants; it does not establish whether the duplication exists in a real account.
+- **Caveat:** the mock deliberately attaches the same managed policy to the user and its group to exercise evidence-collection deduplication. The policy document is collected once by ARN. The fixture does not establish whether this duplication exists in a real account.
 
 ## 4. Additional reviewed context (not findings)
 
