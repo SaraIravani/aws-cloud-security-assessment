@@ -71,7 +71,7 @@ Use the service-specific mock path exactly as shown in each module's documentati
 
 | Module | Assessment focus | Current implementation |
 |---|---|---|
-| IAM | Users, groups, roles, MFA metadata, access keys, password policy, inline and managed policies, trust policies | Evidence collection implemented, including managed policy default-version documents; effective-permissions analysis remains pending |
+| IAM | Users, groups, roles, group membership and policies, MFA metadata, access keys, password policy, inline and managed policies, trust policies | Evidence collection implemented and GitHub Mock CI passing; policy analysis is documented; complete effective-permissions analysis remains pending |
 | S3 | Public Access Block, encryption, versioning, bucket policy public status, ownership controls | Implemented |
 | CloudTrail | Multi-region configuration, logging state, management events, log validation, KMS configuration, S3 destination security, S3 data events, final summary | Implemented |
 
@@ -144,6 +144,7 @@ The current mock scenario includes two synthetic trail configurations and a reco
 | Bash | Repeatable assessment automation |
 | AWS CLI-compatible mocks | Simulated AWS API responses for safe testing |
 | jq | JSON parsing and evidence inspection |
+| sha256sum | Collision-resistant managed-policy evidence directory names |
 | JSON | Structured evidence records |
 | Git and GitHub | Version control and change tracking |
 | SOC 2 Trust Services Criteria | Illustrative control-mapping reference, not an audit opinion |
