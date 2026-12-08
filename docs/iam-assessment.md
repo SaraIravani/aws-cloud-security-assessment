@@ -90,7 +90,7 @@ PATH="$PWD/tests/iam-mock-bin:$PATH" \
   bash scripts/iam-assessment.sh
 ```
 
-Prerequisites: Bash and `jq`. Do not run this workflow with real AWS credentials or a real AWS CLI executable. The script validates command output as JSON, validates the collection metadata, and exits non-zero if one or more collection errors occur.
+Prerequisites: Bash, `jq`, `sha256sum`, `awk`, `cut`, and `tr` (the latter utilities are standard on the GitHub-hosted Ubuntu runner). Do not run this workflow with real AWS credentials or a real AWS CLI executable. The script validates command output as JSON, validates the collection metadata, and exits non-zero if one or more collection errors occur.
 
 ## 6. Result Classification
 
