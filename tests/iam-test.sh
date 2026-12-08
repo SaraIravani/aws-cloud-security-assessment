@@ -114,4 +114,29 @@ for expected_arn in "arn:aws:iam::aws:policy/ReadOnlyAccess" "arn:aws:iam::12345
     }
 done
 
-echo "PASS: IAM syntax, mock collection, expected finding count, evidence files, JSON validity, and unsupported-command handling"
+# Verify that a collection command failure is reflected in the process exit code.
+mkdir -p "$TEMP_DIR/error-case"
+cd "$TEMP_DIR/error-case"
+if IAM_MOCK_FAIL_MATCH="iam get-account-summary" \
+    PATH="$(dirname "$MOCK_AWS"):$PATH" \
+    bash "$ASSESSMENT_SCRIPT" > error-run.log 2>&1; then
+    cat error-run.log
+    echo "FAIL: collection errors must produce a non-zero exit status" >&2
+    exit 1
+fi
+
+grep -q '^ERROR:    1
+ error-run.log || {
+    cat error-run.log
+    echo "FAIL: injected collection failure was not counted" >&2
+    exit 1
+}
+
+grep -q '^Collection completed with errors\.
+ error-run.log || {
+    cat error-run.log
+    echo "FAIL: collection error summary was not printed" >&2
+    exit 1
+}
+
+echo "PASS: IAM syntax, mock collection, expected finding count, evidence files, JSON validity, and unsupported-command and error-exit handling"
