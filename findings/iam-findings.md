@@ -17,7 +17,7 @@ The evidence paths below are relative to one generated directory under `evidence
 | IAM-F-001 | IAM user app-deployer has no registered MFA device | Medium | Open — simulated | IAM-01 |
 | IAM-F-002 | sara-admin managed policy grants S3 read/list actions on wildcard resources | Medium | Open — simulated | IAM-05 |
 | IAM-F-003 | app-deployer retains an active long-lived access key | Review | Open — validation required | IAM-04 |
-| IAM-F-004 | app-deployer receives duplicate S3 object permissions from two policy sources | Low | Open — simulated | IAM-05 / IAM-06 |
+| IAM-F-004 | app-deployer receives duplicate S3 object permissions through direct, group, and inline policy sources | Low | Open — simulated | IAM-05 / IAM-06 |
 
 ## 3. Detailed observations
 
@@ -36,7 +36,7 @@ The evidence paths below are relative to one generated directory under `evidence
 
 - **Priority:** Medium (simulation)
 - **Affected identity:** `sara-admin`
-- **Evidence:** `users/sara-admin/attached-policies.json`, `managed-policies/arn_aws_iam__aws_policy_ReadOnlyAccess/policy-metadata.json`, and `managed-policies/arn_aws_iam__aws_policy_ReadOnlyAccess/default-version.json`
+- **Evidence:** `users/sara-admin/attached-policies.json`, `managed-policies/<sanitized-policy-arn>-<sha256>/policy-metadata.json`, and `managed-policies/<sanitized-policy-arn>-<sha256>/default-version.json`
 - **Observed condition:** the synthetic default-version document allows `s3:Get*` and `s3:List*` with `Resource: "*"`.
 - **Security relevance:** the resource wildcard is broader than a bucket-specific grant and may allow read/list access across S3 resources wherever the actions apply. Read-only access can still expose sensitive data.
 - **Recommendation:** confirm the administrator's operational responsibilities and replace broad S3 resource scope with the minimum required bucket and object ARNs where feasible. Separate administrative duties from routine access.
@@ -59,7 +59,7 @@ The evidence paths below are relative to one generated directory under `evidence
 - **Priority:** Low (simulation)
 - **Affected identity:** `app-deployer`
 - **Evidence:** `users/app-deployer/inline-ApplicationS3Access.json`, `users/app-deployer/attached-policies.json`, `groups/ApplicationDeployers/attached-policies.json`, and the corresponding managed-policy default-version document
-- **Observed condition:** both synthetic policy documents allow `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::mock-application-logs/*`.
+- **Observed condition:** the same synthetic managed policy is attached directly to `app-deployer` and to its `ApplicationDeployers` group. The user's inline policy independently grants `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::mock-application-logs/*`, so the same object permissions are represented through three policy paths.
 - **Security relevance:** the duplicate grants do not, by themselves, increase the union of permissions, but they create unnecessary policy overlap and make future changes harder to review.
 - **Recommendation:** confirm which policy source is intended to own the permission and consolidate the duplicate grant after checking deployment dependencies.
 - **Validation:** inspect the final attached and inline policy set and verify that the deployment workflow retains only the required access.
