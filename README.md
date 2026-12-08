@@ -16,7 +16,7 @@ This project follows the delivery model of an AWS cloud security assessment enga
 
 The work covers three AWS security domains:
 
-- **IAM – Identity and Access Management:** users, groups, roles, MFA, access keys, password policy, trust relationships, and policy configuration.
+- **IAM – Identity and Access Management:** users, groups, roles, group membership and policies, MFA, access keys, password policy, trust relationships, and managed/inline policy documents.
 - **S3 – Simple Storage Service:** public access restrictions, encryption, versioning, bucket policy status, and ownership controls.
 - **CloudTrail:** trail configuration, logging status, management events, log validation, encryption configuration, S3 log destinations, and S3 object data-event coverage.
 
@@ -89,13 +89,15 @@ Current collection includes:
 - User group membership.
 - MFA device metadata.
 - Access-key metadata and last-used information.
+- User group membership and group managed/inline policy names and documents.
 - Attached user and role policy names and ARNs.
 - Managed policy metadata and default-version policy documents (deduplicated by ARN).
 - Inline user and role policy documents.
 - Role details and trust policies.
+- JSON validation and a non-zero process exit when collection errors occur.
 - Timestamped local evidence.
 
-**Remaining analysis:** complete effective-permissions evaluation across identity/resource policies, permissions boundaries, session policies, SCPs, and explicit denies. Managed policy metadata and default-version documents are now included in evidence collection.
+**Remaining analysis:** review collected policy documents and group-derived access, then document the limits of effective-permissions evaluation across identity/resource policies, permissions boundaries, session policies, SCPs, and explicit denies. The current workflow does not calculate complete effective permissions.
 
 - **Script:** `scripts/iam-assessment.sh`
 - **Technical procedure:** [IAM Security Assessment](docs/iam-assessment.md)
@@ -189,7 +191,9 @@ aws-cloud-security-assessment/
 - [x] Service-specific technical procedures
 - [x] Local mock fixtures for repeatable testing
 - [x] IAM managed policy metadata and default-version document collection
-- [ ] Complete effective-permissions analysis
+- [ ] IAM policy analysis and findings register
+- [ ] IAM remediation guidance and control mapping review
+- [ ] Complete effective-permissions analysis (all AWS policy layers)
 - [ ] Consolidated cross-service findings and remediation tracker
 - [ ] Final assessment report and handover package
 
