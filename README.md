@@ -158,6 +158,8 @@ aws-cloud-security-assessment/
 │   ├── control-matrix.md
 │   ├── project-scope.md
 │   ├── iam-assessment.md
+│   ├── iam-control-mapping.md
+│   ├── iam-remediation-plan.md
 │   ├── s3-assessment.md
 │   └── cloudtrail-assessment.md
 ├── scripts/
@@ -169,6 +171,7 @@ aws-cloud-security-assessment/
 │   └── mock-bin/
 ├── evidence/
 ├── findings/
+│   └── iam-findings.md
 ├── README.md
 └── LICENSE
 ```
@@ -179,6 +182,9 @@ aws-cloud-security-assessment/
 - [Scope and Rules of Engagement](docs/project-scope.md)
 - [Security Control Matrix](docs/control-matrix.md)
 - [IAM Assessment Procedure](docs/iam-assessment.md)
+- [IAM Control Mapping](docs/iam-control-mapping.md)
+- [IAM Remediation Plan](docs/iam-remediation-plan.md)
+- [IAM Findings Register](findings/iam-findings.md)
 - [S3 Assessment Procedure](docs/s3-assessment.md)
 - [CloudTrail Assessment Procedure](docs/cloudtrail-assessment.md)
 
@@ -191,8 +197,8 @@ aws-cloud-security-assessment/
 - [x] Service-specific technical procedures
 - [x] Local mock fixtures for repeatable testing
 - [x] IAM managed policy metadata and default-version document collection
-- [ ] IAM policy analysis and findings register
-- [ ] IAM remediation guidance and control mapping review
+- [x] IAM policy review and simulated findings register
+- [x] IAM remediation guidance and illustrative control mapping
 - [ ] Complete effective-permissions analysis (all AWS policy layers)
 - [ ] Consolidated cross-service findings and remediation tracker
 - [ ] Final assessment report and handover package
