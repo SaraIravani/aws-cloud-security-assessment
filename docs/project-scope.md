@@ -44,7 +44,9 @@ The intended engineering responsibilities are to:
 - MFA device metadata.
 - Access-key metadata and last-used information.
 - Account password policy.
-- Attached managed-policy references.
+- Attached managed-policy references for users, groups, and roles.
+- Group membership and group managed/inline policy documents.
+- Managed policy metadata and default-version documents.
 - Inline user and role policy documents.
 - Role trust policies.
 
