@@ -58,7 +58,7 @@ The evidence paths below are relative to one generated directory under `evidence
 
 - **Priority:** Low (simulation)
 - **Affected identity:** `app-deployer`
-- **Evidence:** `users/app-deployer/inline-ApplicationS3Access.json` and `managed-policies/arn_aws_iam__123456789012_policy_ApplicationDeploymentPolicy/default-version.json`
+- **Evidence:** `users/app-deployer/inline-ApplicationS3Access.json`, `users/app-deployer/attached-policies.json`, `groups/ApplicationDeployers/attached-policies.json`, and the corresponding managed-policy default-version document
 - **Observed condition:** both synthetic policy documents allow `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::mock-application-logs/*`.
 - **Security relevance:** the duplicate grants do not, by themselves, increase the union of permissions, but they create unnecessary policy overlap and make future changes harder to review.
 - **Recommendation:** confirm which policy source is intended to own the permission and consolidate the duplicate grant after checking deployment dependencies.
@@ -71,7 +71,7 @@ The evidence paths below are relative to one generated directory under `evidence
 |---|---|---|
 | `sara-admin` MFA | One MFA device is listed | Registration is present in the fixture; enforcement is not proven |
 | `sara-admin` access keys | No access keys listed | Informational; no key remediation indicated by this snapshot |
-| `app-deployer` group membership | Member of `ApplicationDeployers` | Group membership is captured; the group has no attached or inline policies in the fixture |
+| `app-deployer` group membership | Member of `ApplicationDeployers` | The group has the same `ApplicationDeploymentPolicy` attached and one inline `s3:GetBucketLocation` grant; the group policy documents are collected |
 | `application-runtime` trust policy | EC2 service principal may assume the role | Review against the intended workload; no issue is concluded from this fixture alone |
 | `application-runtime` managed policy | Synthetic S3 read/list access is scoped to `mock-security-logs` bucket and objects | Resource scope is narrower than wildcard; still requires workload-owner validation |
 | Account password policy | Mock response specifies 14-character minimum, character classes, 90-day maximum age, and reuse prevention of 12 | Configuration captured; no organizational baseline was supplied, so compliance is not asserted |
