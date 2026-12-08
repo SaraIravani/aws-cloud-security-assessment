@@ -1,0 +1,36 @@
+name: IAM Mock Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/iam-assessment.sh"
+      - "tests/iam-mock-bin/**"
+      - "tests/iam-test.sh"
+      - ".github/workflows/iam-validation.yml"
+  pull_request:
+    paths:
+      - "scripts/iam-assessment.sh"
+      - "tests/iam-mock-bin/**"
+      - "tests/iam-test.sh"
+      - ".github/workflows/iam-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  iam-mock-validation:
+    name: Validate IAM evidence collection with local mocks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify prerequisites
+        run: |
+          bash --version
+          jq --version
+
+      - name: Run IAM mock validation
+        run: bash tests/iam-test.sh
