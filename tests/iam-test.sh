@@ -58,14 +58,13 @@ required_files=(
     "collection-metadata.json"
     "groups/ApplicationDeployers/attached-policies.json"
     "groups/ApplicationDeployers/inline-policy-names.json"
+    "groups/ApplicationDeployers/inline-ApplicationDeployersBucketLocation.json"
     "users/app-deployer/groups.json"
     "users/app-deployer/mfa-devices.json"
     "users/app-deployer/access-keys.json"
     "users/app-deployer/access-key-AKIAEXAMPLE123456-last-used.json"
     "users/app-deployer/inline-ApplicationS3Access.json"
     "roles/application-runtime/role.json"
-    "managed-policies/arn_aws_iam__aws_policy_ReadOnlyAccess/policy-metadata.json"
-    "managed-policies/arn_aws_iam__aws_policy_ReadOnlyAccess/default-version.json"
 )
 
 for relative_path in "${required_files[@]}"; do
