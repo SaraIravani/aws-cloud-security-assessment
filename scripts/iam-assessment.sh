@@ -411,7 +411,6 @@ cat > "$OUTPUT_DIR/collection-metadata.json" <<META
     "Access Keys",
     "Access Key Last Used",
     "Attached User Policies",
-    "Attached Group Managed Policies",
     "Attached Role Policies",
     "Managed Policy Metadata and Default-Version Documents",
     "Inline User Policies",
