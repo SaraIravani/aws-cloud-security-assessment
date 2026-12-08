@@ -411,13 +411,13 @@ cat > "$OUTPUT_DIR/collection-metadata.json" <<META
     "Access Keys",
     "Access Key Last Used",
     "Attached User Policies",
-    "Managed Policy Metadata",
-    "Managed Policy Default-Version Documents",
-    "Inline User Policies",
-    "IAM Roles",
-    "Role Trust Policies",
+    "Attached Group Managed Policies",
     "Attached Role Policies",
     "Managed Policy Metadata and Default-Version Documents",
+    "Inline User Policies",
+    "Inline Group Policies",
+    "IAM Roles",
+    "Role Trust Policies",
     "Inline Role Policies"
   ],
   "limitation": "This collection represents a simulated point-in-time snapshot. It does not establish historical control operation over the six-month audit period."
