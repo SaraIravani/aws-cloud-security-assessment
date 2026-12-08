@@ -36,10 +36,19 @@ capture() {
     echo "[COLLECT] $label"
 
     if "$@" --output json > "$output_file" 2> "$error_file"; then
-        rm -f "$error_file"
-        echo "PASS: $label"
-        ((PASS_COUNT+=1))
-        return 0
+        # A successful CLI exit is not sufficient: retain evidence only when
+        # the response is valid JSON that downstream jq checks can parse.
+        if jq -e . "$output_file" >/dev/null 2>&1; then
+            rm -f "$error_file"
+            echo "PASS: $label"
+            ((PASS_COUNT+=1))
+            return 0
+        fi
+
+        echo "ERROR: $label returned invalid JSON"
+        printf '%s\n' "The command succeeded but its output was not valid JSON." > "$error_file"
+        ((ERROR_COUNT+=1))
+        return 1
     else
         echo "ERROR: $label"
         ((ERROR_COUNT+=1))
