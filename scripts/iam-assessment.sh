@@ -19,7 +19,7 @@ echo "Collection time (UTC): $TIMESTAMP"
 echo "Output directory: $OUTPUT_DIR"
 echo
 
-for tool in aws jq; do
+for tool in aws jq sha256sum awk cut tr; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "ERROR: Required tool '$tool' is not installed."
         exit 1
@@ -71,7 +71,7 @@ collect_managed_policy() {
         return 0
     fi
 
-    safe_arn=$(printf '%s' "$policy_arn" | tr -c 'A-Za-z0-9_.-' '_')
+    safe_arn="$(printf '%s' "$policy_arn" | tr -c 'A-Za-z0-9_.-' '_' | cut -c1-80)-$(printf '%s' "$policy_arn" | sha256sum | awk '{print $1}')"
     policy_dir="$OUTPUT_DIR/managed-policies/$safe_arn"
     mkdir -p "$policy_dir"
 
