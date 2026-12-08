@@ -39,7 +39,7 @@ This procedure defines the IAM workstream for the CloudNova AWS Cloud Security A
 | Attached role policies | `iam list-attached-role-policies` | Identify managed policies attached to roles |
 | Inline role policies | `iam list-role-policies`, `iam get-role-policy` | Collect inline role policy names and documents |
 
-Managed policy metadata and default-version documents are collected once per unique policy ARN, even when the same policy is attached to multiple identities. The workflow does not collect non-default historical policy versions.
+Managed policy metadata and default-version documents are collected once per unique policy ARN, even when the same policy is attached to multiple identities. Evidence directory names include a truncated sanitized ARN and a SHA-256 suffix to avoid path collisions. The workflow does not collect non-default historical policy versions.
 
 ## 4. Evidence Structure
 
@@ -71,7 +71,7 @@ evidence/iam/<UTC-timestamp>/
 │   ├── attached-policies.json
 │   ├── inline-policy-names.json
 │   └── inline-<policy-name>.json
-└── managed-policies/<sanitized-policy-arn>/
+└── managed-policies/<sanitized-policy-arn>-<sha256>/
     ├── policy-metadata.json
     └── default-version.json
 ```
