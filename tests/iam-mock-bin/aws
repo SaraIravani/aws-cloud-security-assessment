@@ -4,6 +4,12 @@ set -u
 
 COMMAND="$*"
 
+# Optional deterministic failure injection for testing collection error handling.
+if [[ -n "${IAM_MOCK_FAIL_MATCH:-}" && "$COMMAND" == *"$IAM_MOCK_FAIL_MATCH"* ]]; then
+    echo "MOCK ERROR: injected failure for command: $COMMAND" >&2
+    exit 254
+fi
+
 case "$COMMAND" in
 
     # ----------------------------------------
