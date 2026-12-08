@@ -127,9 +127,16 @@ if aws iam get-account-password-policy \
     > "$OUTPUT_DIR/password-policy.json" \
     2> "$OUTPUT_DIR/password-policy-error.txt"; then
 
-    rm -f "$OUTPUT_DIR/password-policy-error.txt"
-    echo "PASS: Account Password Policy retrieved"
-    ((PASS_COUNT+=1))
+    if jq -e . "$OUTPUT_DIR/password-policy.json" >/dev/null 2>&1; then
+        rm -f "$OUTPUT_DIR/password-policy-error.txt"
+        echo "PASS: Account Password Policy retrieved"
+        ((PASS_COUNT+=1))
+    else
+        echo "ERROR: Account Password Policy returned invalid JSON"
+        printf '%s\n' "The command succeeded but its output was not valid JSON." \
+            > "$OUTPUT_DIR/password-policy-error.txt"
+        ((ERROR_COUNT+=1))
+    fi
 else
     if grep -q "NoSuchEntity" "$OUTPUT_DIR/password-policy-error.txt"; then
         echo "FINDING: No account password policy configured"
