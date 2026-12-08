@@ -435,5 +435,19 @@ echo "INFO:     $INFO_COUNT"
 echo "ERROR:    $ERROR_COUNT"
 echo "Evidence: $OUTPUT_DIR"
 echo
-echo "Collection completed."
+if jq -e . "$OUTPUT_DIR/collection-metadata.json" >/dev/null 2>&1; then
+    echo "Collection metadata: valid JSON"
+else
+    echo "ERROR: Collection metadata is invalid JSON"
+    ((ERROR_COUNT+=1))
+fi
+
+if [[ "$ERROR_COUNT" -gt 0 ]]; then
+    echo "Collection completed with errors."
+    echo "Review the corresponding *-error.txt files before using this evidence."
+    echo "Note: Collection success does not mean SOC 2 compliance."
+    exit 1
+fi
+
+echo "Collection completed successfully."
 echo "Note: Collection success does not mean SOC 2 compliance."
