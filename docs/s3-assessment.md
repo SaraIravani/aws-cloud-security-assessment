@@ -6,7 +6,7 @@ The S3 Security Assessment is the second assessment module of the AWS Cloud Secu
 
 Its purpose is to evaluate Amazon S3 bucket security configurations, identify potential security misconfigurations, and collect technical evidence for further security analysis.
 
-The assessment uses AWS CLI read-only API operations. It does not create, modify, or delete S3 resources.
+The assessment invokes AWS CLI-compatible commands through the repository's local Mock AWS CLI. It does not connect to AWS, create, modify, or delete cloud resources.
 
 ## 2. Assessment Scope
 
@@ -51,24 +51,17 @@ The assessment script evaluates the following security controls for each discove
 
 ## 4. Running the Assessment
 
-Run the script from the repository root:
-
-```bash
-bash scripts/s3-assessment.sh
-```
-
-Check the script syntax:
+Run only with the repository's mock executable first in PATH:
 
 ```bash
 bash -n scripts/s3-assessment.sh
+bash -n tests/mock-bin/aws
+
+PATH="$PWD/tests/mock-bin:$PATH" \\
+  bash scripts/s3-assessment.sh
 ```
 
-The script requires:
-
-- AWS CLI installed and available in PATH.
-- `jq` installed for JSON processing.
-- Valid AWS credentials or an authenticated AWS profile.
-- Sufficient read permissions for the requested S3 and STS API operations.
+The script requires Bash and `jq`. The mock executable supplies synthetic responses for STS and S3 operations. Do not use a real AWS CLI executable, AWS credentials, or a configured live AWS profile for this project. Do not run this script against a real AWS account.
 
 ## 5. Evidence Collection
 
@@ -115,11 +108,11 @@ Important considerations:
 
 ## 7. Security and Cost Considerations
 
-- The assessment is designed around read-only AWS API operations.
-- It does not upload, download, modify, or delete S3 objects.
-- It does not create or modify S3 buckets.
-- No Terraform apply operation is required to execute the assessment.
-- AWS API usage and associated costs depend on account configuration and service usage.
+- The assessment runs against local synthetic Mock AWS CLI responses only.
+- It does not upload, download, modify, or delete real S3 objects.
+- It does not create or modify real S3 buckets.
+- No Terraform apply operation is required or permitted for this workflow.
+- Generated evidence represents the local mock execution, not a customer AWS account.
 
 ## 8. Current Status and Next Steps
 
@@ -140,4 +133,4 @@ CloudTrail Security Assessment, focusing on audit logging configuration, event v
 
 ---
 
-*This document describes the implementation and assessment methodology of the S3 security assessment module. Assessment results must be interpreted in the context of the actual AWS environment and available permissions.*
+*This document describes the mock-only implementation and assessment methodology of the S3 security assessment module. Results apply only to the committed synthetic fixtures and do not establish the security posture of a real AWS environment.*
