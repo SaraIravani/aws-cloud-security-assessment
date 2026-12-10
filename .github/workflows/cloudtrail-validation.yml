@@ -1,0 +1,36 @@
+name: CloudTrail Mock Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/cloudtrail-assessment.sh"
+      - "tests/mock-bin/**"
+      - "tests/cloudtrail-test.sh"
+      - ".github/workflows/cloudtrail-validation.yml"
+  pull_request:
+    paths:
+      - "scripts/cloudtrail-assessment.sh"
+      - "tests/mock-bin/**"
+      - "tests/cloudtrail-test.sh"
+      - ".github/workflows/cloudtrail-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloudtrail-mock-validation:
+    name: Validate CloudTrail assessment with local mocks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify prerequisites
+        run: |
+          bash --version
+          jq --version
+
+      - name: Run CloudTrail mock validation
+        run: bash tests/cloudtrail-test.sh
