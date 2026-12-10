@@ -190,23 +190,39 @@ for bucket in "${BUCKETS[@]}"; do
     fi
 
     # 4. Bucket Policy Public Status
-    run_check \
-        "Bucket Policy Status" \
-        "$BUCKET_DIR/policy-status.json" \
-        "NoSuchBucketPolicy" \
-        "INFO" \
-        aws s3api get-bucket-policy-status --bucket "$bucket"
+    POLICY_FILE="$BUCKET_DIR/policy-status.json"
+    POLICY_ERROR="$BUCKET_DIR/policy-status-error.txt"
 
-    if [[ -f "$BUCKET_DIR/policy-status.json" ]]; then
-        if jq -e '.PolicyStatus.IsPublic == true' \
-            "$BUCKET_DIR/policy-status.json" >/dev/null; then
+    if aws s3api get-bucket-policy-status \
+        --bucket "$bucket" \
+        --output json \
+        > "$POLICY_FILE" \
+        2> "$POLICY_ERROR"; then
+
+        rm -f "$POLICY_ERROR"
+
+        if jq -e '.PolicyStatus.IsPublic == true' "$POLICY_FILE" >/dev/null; then
             echo "FINDING: Bucket policy allows public access"
             ((FINDING_COUNT+=1))
-        elif jq -e '.PolicyStatus.IsPublic == false' \
-            "$BUCKET_DIR/policy-status.json" >/dev/null; then
+        elif jq -e '.PolicyStatus.IsPublic == false' "$POLICY_FILE" >/dev/null; then
             echo "PASS: Bucket policy is not classified as public"
             ((PASS_COUNT+=1))
+        else
+            echo "ERROR: Bucket Policy Status returned an unexpected JSON structure"
+            printf '%s\\n' "PolicyStatus.IsPublic was missing or invalid." > "$POLICY_ERROR"
+            ((ERROR_COUNT+=1))
         fi
+
+    elif grep -Fq "NoSuchBucketPolicy" "$POLICY_ERROR"; then
+        rm -f "$POLICY_FILE"
+        echo "INFO: Bucket has no bucket policy"
+        ((INFO_COUNT+=1))
+    elif grep -Eqi 'AccessDenied|AccessDeniedException|UnauthorizedOperation' "$POLICY_ERROR"; then
+        echo "ERROR: Bucket Policy Status - Access denied"
+        ((ERROR_COUNT+=1))
+    else
+        echo "ERROR: Bucket Policy Status - API request failed"
+        ((ERROR_COUNT+=1))
     fi
 
     # 5. Object Ownership Controls
