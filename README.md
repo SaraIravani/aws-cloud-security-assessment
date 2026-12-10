@@ -61,7 +61,7 @@ The current implementation uses local Mock AWS CLI executables and synthetic JSO
 
 - No live customer AWS account is connected.
 - No real AWS API calls or resource creation are part of the current workflow.
-- No Terraform apply is required or intended.
+- No Terraform apply is required or intended. Terraform examples use `.tf.example` extensions and are not executable configuration files by default.
 - Mock fixtures are test inputs; timestamped evidence directories are generated outputs.
 - Results describe the supplied CloudNova simulation only and must not be represented as findings from a production customer environment.
 
@@ -72,7 +72,7 @@ Use the service-specific mock path exactly as shown in each module's documentati
 | Module | Assessment focus | Current implementation |
 |---|---|---|
 | IAM | Users, groups, roles, group membership and policies, MFA metadata, access keys, password policy, inline and managed policies, trust policies | Evidence collection implemented and GitHub Mock CI passing; policy analysis is documented; complete effective-permissions analysis remains pending |
-| S3 | Public Access Block, encryption, versioning, bucket policy public status, ownership controls | Implemented |
+| S3 | Public Access Block, encryption, versioning, bucket policy public status, ownership controls | Implemented; successful API responses are checked for valid JSON and expected top-level structures |
 | CloudTrail | Multi-region configuration, logging state, management events, log validation, KMS configuration, S3 destination security, S3 data events, final summary | Implemented |
 
 ## Assessment Workstreams
@@ -182,7 +182,7 @@ aws-cloud-security-assessment/
 │   ├── iam-test.sh
 │   ├── s3-test.sh
 │   └── cloudtrail-test.sh
-├── terraform/
+├── terraform/\n│   ├── README.md\n│   ├── main.tf.example\n│   ├── variables.tf.example\n│   └── outputs.tf.example
 ├── evidence/
 ├── findings/
 │   ├── iam-findings.md
@@ -210,7 +210,7 @@ aws-cloud-security-assessment/
 
 - [x] Assessment scope and architecture
 - [x] IAM evidence collection (current implemented scope)
-- [x] S3 assessment automation
+- [x] S3 assessment automation with JSON response validation
 - [x] CloudTrail assessment automation
 - [x] Service-specific technical procedures
 - [x] Local mock fixtures for repeatable testing
