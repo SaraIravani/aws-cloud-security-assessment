@@ -4,7 +4,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-bash -n scripts/s3-assessment.sh\nbash -n tests/mock-bin/aws\necho "Running S3 assessment against the local mock AWS CLI..."
+bash -n scripts/s3-assessment.sh
+bash -n tests/mock-bin/aws
+echo "Running S3 assessment against the local mock AWS CLI..."
 OUTPUT="$(PATH="$REPO_ROOT/tests/mock-bin:$PATH" bash scripts/s3-assessment.sh)"
 printf '%s\n' "$OUTPUT"
 
