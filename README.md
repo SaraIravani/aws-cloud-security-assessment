@@ -153,6 +153,9 @@ The current mock scenario includes two synthetic trail configurations and a reco
 
 ```text
 aws-cloud-security-assessment/
+├── .github/
+│   └── workflows/
+│       └── iam-validation.yml
 ├── assets/
 ├── docs/
 │   ├── architecture.md
@@ -171,7 +174,11 @@ aws-cloud-security-assessment/
 │   └── cloudtrail-assessment.sh
 ├── tests/
 │   ├── iam-mock-bin/
-│   └── mock-bin/
+│   │   └── aws
+│   ├── mock-bin/
+│   │   └── aws
+│   └── iam-test.sh
+├── terraform/
 ├── evidence/
 ├── findings/
 │   ├── iam-findings.md
@@ -207,6 +214,7 @@ aws-cloud-security-assessment/
 - [x] IAM policy review and simulated findings register
 - [x] IAM remediation guidance and illustrative control mapping
 - [ ] Complete effective-permissions analysis (all AWS policy layers)
+- [ ] Dedicated S3 and CloudTrail mock CI validation
 - [x] Consolidated cross-service findings register
 - [x] Consolidated cross-service remediation tracker
 - [x] Final assessment report and handover package
