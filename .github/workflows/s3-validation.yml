@@ -1,0 +1,36 @@
+name: S3 Mock Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/s3-assessment.sh"
+      - "tests/mock-bin/**"
+      - "tests/s3-test.sh"
+      - ".github/workflows/s3-validation.yml"
+  pull_request:
+    paths:
+      - "scripts/s3-assessment.sh"
+      - "tests/mock-bin/**"
+      - "tests/s3-test.sh"
+      - ".github/workflows/s3-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  s3-mock-validation:
+    name: Validate S3 assessment with local mocks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify prerequisites
+        run: |
+          bash --version
+          jq --version
+
+      - name: Run S3 mock validation
+        run: bash tests/s3-test.sh
