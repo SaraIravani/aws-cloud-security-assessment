@@ -94,7 +94,7 @@ The scripts and fixtures are intended to be executed with the mock binary first 
 | S3 | Two synthetic buckets; five configuration areas per bucket | 5 | Five observations relate to `mock-application-logs`; some require contextual validation |
 | CloudTrail | Two synthetic trails; nine checks per trail (18 checks total) | 6 | 12 PASS, 6 FINDING, 0 INFO in the recorded mock run |
 
-The CloudTrail recorded result is **12 PASS / 6 FINDING / 0 INFO across 18 checks**. The S3 module documentation records two buckets and a module result of **7 PASS / 5 FINDING**. These are module-specific mock execution results, not production control ratings. The IAM register carries four finding references; this report does not infer an overall IAM pass/fail score from the number of findings.
+The CloudTrail recorded result is **12 PASS / 6 FINDING / 0 INFO across 18 checks**. The committed S3 mock fixture contains two buckets and five checks per bucket. Based on the current fixture responses and script criteria, the expected run summary is **5 PASS / 5 FINDING / 0 INFO** across 10 bucket checks. This is a deterministic expectation from the committed mock inputs, not a separately archived execution log or a production control rating. The IAM register carries four finding references; this report does not infer an overall IAM pass/fail score from the number of findings.
 
 ### 3.2 IAM summary
 
@@ -237,7 +237,7 @@ All 13 remediation work items in the current tracker are **Open**. Recommendatio
 8. **IAM effective permissions:** The workflow does not comprehensively evaluate the combined effects of identity and resource policies, permissions boundaries, session policies, service control policies, and explicit denies.
 9. **Policy fixture limitation:** The synthetic `sara-admin` policy is not an authoritative AWS-managed policy document. The mock policy overlap is deliberately represented for workflow testing.
 10. **No remediation validation:** All tracker items remain Open. The project has not changed or independently validated any production configuration.
-11. **No formal audit conclusion:** SOC 2 references are illustrative only. This report is not a SOC 2 audit, attestation, certification, or compliance opinion.
+11. **Automated test coverage:** The current GitHub Actions workflow validates the IAM mock collection only. Dedicated S3 and CloudTrail automated CI test jobs are not currently present; their scripts and mock fixtures therefore require separate validation before relying on them in a future engagement.\n12. **No formal audit conclusion:** SOC 2 references are illustrative only. This report is not a SOC 2 audit, attestation, certification, or compliance opinion.
 
 ## 8. Conclusion & Technical Handover
 
