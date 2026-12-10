@@ -24,6 +24,15 @@ for tool in aws jq; do
     fi
 done
 
+# Validate successful AWS CLI responses before interpreting their contents.
+validate_json() {
+    local file="$1" description="$2" jq_filter="$3"
+    if ! jq -e "$jq_filter" "$file" >/dev/null 2>&1; then
+        echo "ERROR: $description returned malformed JSON or an unexpected response structure."
+        return 1
+    fi
+}
+
 # Verify AWS identity
 echo
 echo "[1/2] Checking AWS identity..."
@@ -39,6 +48,7 @@ if ! aws sts get-caller-identity \
 fi
 
 rm -f "$OUTPUT_DIR/account-identity-error.txt"
+validate_json "$OUTPUT_DIR/account-identity.json" "STS identity" 'type == "object" and (.Account | type == "string" and length > 0) and (.Arn | type == "string" and length > 0) and (.UserId | type == "string" and length > 0)' || exit 1
 echo "PASS: AWS identity retrieved."
 
 # Retrieve S3 bucket list
@@ -55,9 +65,10 @@ if ! aws s3api list-buckets \
 fi
 
 rm -f "$OUTPUT_DIR/buckets-error.txt"
+validate_json "$OUTPUT_DIR/buckets.json" "S3 bucket inventory" 'type == "object" and (.Buckets | type == "array") and all(.Buckets[]; type == "object" and (.Name | type == "string" and length > 0))' || exit 1
 
 mapfile -t BUCKETS < <(
-    jq -r '.Buckets[]?.Name' "$OUTPUT_DIR/buckets.json"
+    jq -r '.Buckets[].Name' "$OUTPUT_DIR/buckets.json"
 )
 
 echo "Discovered ${#BUCKETS[@]} bucket(s)."
@@ -74,6 +85,12 @@ run_check() {
 
     if "$@" --output json > "$output_file" 2> "$error_file"; then
         rm -f "$error_file"
+        if ! jq -e 'type == "object"' "$output_file" >/dev/null 2>&1; then
+            printf '%s\\n' "Malformed JSON or non-object API response." > "$error_file"
+            echo "ERROR: $label - invalid JSON response"
+            ((ERROR_COUNT+=1))
+            return
+        fi
         echo "PASS: $label"
         ((PASS_COUNT+=1))
         return
@@ -118,7 +135,10 @@ for bucket in "${BUCKETS[@]}"; do
 
         rm -f "$PAB_ERROR"
 
-        if jq -e '
+        if ! validate_json "$PAB_FILE" "Bucket Public Access Block" 'type == "object" and (.PublicAccessBlockConfiguration | type == "object") and (.PublicAccessBlockConfiguration.BlockPublicAcls | type == "boolean") and (.PublicAccessBlockConfiguration.IgnorePublicAcls | type == "boolean") and (.PublicAccessBlockConfiguration.BlockPublicPolicy | type == "boolean") and (.PublicAccessBlockConfiguration.RestrictPublicBuckets | type == "boolean")'; then
+            printf '%s\\n' "Response JSON failed validation." > "$PAB_ERROR"
+            ((ERROR_COUNT+=1))
+        elif jq -e '
             .PublicAccessBlockConfiguration as $c |
             ($c.BlockPublicAcls == true) and
             ($c.IgnorePublicAcls == true) and
@@ -168,6 +188,11 @@ for bucket in "${BUCKETS[@]}"; do
 
         rm -f "$BUCKET_DIR/versioning-error.txt"
 
+        if ! validate_json "$VERSIONING_FILE" "Bucket Versioning" 'type == "object" and ((has("Status") | not) or (.Status | type == "string"))'; then
+            printf '%s\\n' "Response JSON failed validation." > "$BUCKET_DIR/versioning-error.txt"
+            ((ERROR_COUNT+=1))
+            continue
+        fi
         VERSIONING_STATUS=$(jq -r '.Status // "NotEnabled"' "$VERSIONING_FILE")
 
         case "$VERSIONING_STATUS" in
