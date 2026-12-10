@@ -81,7 +81,11 @@ run_check() {
 
     if grep -Fq "$missing_code" "$error_file"; then
         echo "$missing_status: $label"
-        ((FINDING_COUNT+=1))
+        if [[ "$missing_status" == "INFO" ]]; then
+            ((INFO_COUNT+=1))
+        else
+            ((FINDING_COUNT+=1))
+        fi
     elif grep -Eqi 'AccessDenied|AccessDeniedException|UnauthorizedOperation' "$error_file"; then
         echo "ERROR: $label - Access denied"
         ((ERROR_COUNT+=1))
@@ -228,4 +232,9 @@ echo "Errors:             $ERROR_COUNT"
 echo
 echo "Evidence directory: $OUTPUT_DIR"
 echo "Assessment completed."
+
+if [[ "$ERROR_COUNT" -gt 0 ]]; then
+    echo "Collection completed with errors. Review the corresponding *-error.txt files."
+    exit 1
+fi
 
