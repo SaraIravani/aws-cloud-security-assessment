@@ -79,14 +79,15 @@ run_check() {
     local output_file="$2"
     local missing_code="$3"
     local missing_status="$4"
-    shift 4
+    local response_filter="$5"
+    shift 5
 
     local error_file="${output_file%.json}-error.txt"
 
     if "$@" --output json > "$output_file" 2> "$error_file"; then
         rm -f "$error_file"
-        if ! jq -e 'type == "object"' "$output_file" >/dev/null 2>&1; then
-            printf '%s\\n' "Malformed JSON or non-object API response." > "$error_file"
+        if ! validate_json "$output_file" "$label" "$response_filter"; then
+            printf '%s\n' "Malformed JSON or unexpected API response structure." > "$error_file"
             echo "ERROR: $label - invalid JSON response"
             ((ERROR_COUNT+=1))
             return
@@ -175,6 +176,7 @@ for bucket in "${BUCKETS[@]}"; do
         "$BUCKET_DIR/encryption.json" \
         "ServerSideEncryptionConfigurationNotFoundError" \
         "FINDING" \
+        'type == "object" and (.ServerSideEncryptionConfiguration.Rules | type == "array" and length > 0)' \
         aws s3api get-bucket-encryption --bucket "$bucket"
 
     # 3. Versioning
@@ -256,6 +258,7 @@ for bucket in "${BUCKETS[@]}"; do
         "$BUCKET_DIR/ownership-controls.json" \
         "NoSuchOwnershipControls" \
         "FINDING" \
+        'type == "object" and (.OwnershipControls.Rules | type == "array" and length > 0)' \
         aws s3api get-bucket-ownership-controls --bucket "$bucket"
 
 done
