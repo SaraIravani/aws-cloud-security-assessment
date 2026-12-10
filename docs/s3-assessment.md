@@ -87,7 +87,7 @@ Raw evidence is kept locally and excluded from Git commits to protect AWS accoun
 
 ## 6. Result Classification and Error Handling
 
-The assessment uses the following result categories:
+Before a successful API response is classified, the script validates that it is valid JSON and checks required response structure for identity, bucket inventory, Public Access Block, versioning, encryption, and ownership-control responses. A malformed response or missing required field is recorded as an `ERROR`; it is not silently interpreted as a security finding or a passing control. Collection errors cause a non-zero process exit.\n\nThe assessment uses the following result categories:
 
 | Status | Meaning |
 |---|---|
@@ -114,7 +114,7 @@ Important considerations:
 - No Terraform apply operation is required or permitted for this workflow.
 - Generated evidence represents the local mock execution, not a customer AWS account.
 
-## 8. Current Status and Next Steps
+## 8. Current Status
 
 **Implemented:**
 
