@@ -237,7 +237,7 @@ All 13 remediation work items in the current tracker are **Open**. Recommendatio
 8. **IAM effective permissions:** The workflow does not comprehensively evaluate the combined effects of identity and resource policies, permissions boundaries, session policies, service control policies, and explicit denies.
 9. **Policy fixture limitation:** The synthetic `sara-admin` policy is not an authoritative AWS-managed policy document. The mock policy overlap is deliberately represented for workflow testing.
 10. **No remediation validation:** All tracker items remain Open. The project has not changed or independently validated any production configuration.
-11. **Automated test coverage:** IAM, S3, and CloudTrail now have separate mock test scripts and GitHub Actions workflows. At the time of this review, the retrieved Actions history showed a successful IAM run but did not yet show completed S3 or CloudTrail runs for the newly added workflows; their first green runs remain to be verified.\n12. **No formal audit conclusion:** SOC 2 references are illustrative only. This report is not a SOC 2 audit, attestation, certification, or compliance opinion.
+11. **Automated test coverage:** IAM, S3, and CloudTrail have separate mock test scripts and GitHub Actions workflows. The new S3 and CloudTrail workflows completed successfully on 2026-12-10, validating their deterministic mock summaries (S3: 5 PASS / 5 FINDING / 0 INFO; CloudTrail: 12 PASS / 6 FINDING / 0 INFO). These are CI checks against synthetic fixtures, not live AWS validation.\n12. **No formal audit conclusion:** SOC 2 references are illustrative only. This report is not a SOC 2 audit, attestation, certification, or compliance opinion.
 
 ## 8. Conclusion & Technical Handover
 
