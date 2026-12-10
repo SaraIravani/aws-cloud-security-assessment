@@ -161,6 +161,7 @@ aws-cloud-security-assessment/
 │   ├── iam-assessment.md
 │   ├── iam-control-mapping.md
 │   ├── iam-remediation-plan.md
+│   ├── consolidated-remediation-tracker.md
 │   ├── s3-assessment.md
 │   └── cloudtrail-assessment.md
 ├── scripts/
@@ -172,7 +173,8 @@ aws-cloud-security-assessment/
 │   └── mock-bin/
 ├── evidence/
 ├── findings/
-│   └── iam-findings.md
+│   ├── iam-findings.md
+│   └── consolidated-findings-register.md
 ├── README.md
 └── LICENSE
 ```
@@ -185,6 +187,8 @@ aws-cloud-security-assessment/
 - [IAM Assessment Procedure](docs/iam-assessment.md)
 - [IAM Control Mapping](docs/iam-control-mapping.md)
 - [IAM Remediation Plan](docs/iam-remediation-plan.md)
+- [Consolidated Findings Register](findings/consolidated-findings-register.md)
+- [Consolidated Remediation Tracker](docs/consolidated-remediation-tracker.md)
 - [IAM Findings Register](findings/iam-findings.md)
 - [S3 Assessment Procedure](docs/s3-assessment.md)
 - [CloudTrail Assessment Procedure](docs/cloudtrail-assessment.md)
@@ -201,7 +205,8 @@ aws-cloud-security-assessment/
 - [x] IAM policy review and simulated findings register
 - [x] IAM remediation guidance and illustrative control mapping
 - [ ] Complete effective-permissions analysis (all AWS policy layers)
-- [ ] Consolidated cross-service findings and remediation tracker
+- [x] Consolidated cross-service findings register
+- [x] Consolidated cross-service remediation tracker
 - [ ] Final assessment report and handover package
 
 ## Evidence and Reporting Principles
