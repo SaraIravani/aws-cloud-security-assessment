@@ -60,7 +60,7 @@ run_negative_case "incomplete-inventory" "S3 bucket inventory returned malformed
 run_negative_case "api-failure-inventory" "Unable to retrieve S3 buckets" ""
 run_negative_case "malformed-encryption" "ERROR: Bucket Encryption - invalid JSON response" "PASS: Bucket Encryption"
 run_negative_case "incomplete-encryption" "ERROR: Bucket Encryption - invalid JSON response" "PASS: Bucket Encryption"
-run_negative_case "api-failure-encryption" "ERROR: Bucket Encryption - API request failed" "PASS: Bucket Encryption"
+run_negative_case "api-failure-encryption" "ERROR: Bucket Encryption - Access denied" "PASS: Bucket Encryption"
 
 echo
 echo "PASS: All S3 negative tests rejected invalid or failed API responses."
