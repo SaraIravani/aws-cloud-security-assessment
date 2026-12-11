@@ -19,6 +19,42 @@ COMMAND="$*"
 # AWS API: cloudtrail list-trails
 # ==================================================
 
+# Deterministic negative-test scenarios. These are opt-in and never affect normal mocks.
+S3_MOCK_SCENARIO="${S3_MOCK_SCENARIO:-}"
+
+case "$S3_MOCK_SCENARIO:$COMMAND" in
+    "malformed-inventory:s3api list-buckets"*)
+        printf '%s\\n' '{"Buckets": [ this is not valid JSON'
+        exit 0
+        ;;
+    "incomplete-inventory:s3api list-buckets"*)
+        printf '%s\\n' '{"Owner":{"ID":"mock-owner"}}'
+        exit 0
+        ;;
+    "api-failure-inventory:s3api list-buckets"*)
+        echo "AccessDenied: simulated list-buckets failure" >&2
+        exit 1
+        ;;
+    "malformed-encryption:s3api get-bucket-encryption"*)
+        if [[ "$COMMAND" == *"mock-security-logs"* ]]; then
+            printf '%s\\n' '{"ServerSideEncryptionConfiguration":'
+            exit 0
+        fi
+        ;;
+    "incomplete-encryption:s3api get-bucket-encryption"*)
+        if [[ "$COMMAND" == *"mock-security-logs"* ]]; then
+            printf '%s\\n' '{"ServerSideEncryptionConfiguration":{}}'
+            exit 0
+        fi
+        ;;
+    "api-failure-encryption:s3api get-bucket-encryption"*)
+        if [[ "$COMMAND" == *"mock-security-logs"* ]]; then
+            echo "AccessDenied: simulated encryption lookup failure" >&2
+            exit 1
+        fi
+        ;;
+esac
+
 case "$COMMAND" in
 
     "cloudtrail list-trails"*)
