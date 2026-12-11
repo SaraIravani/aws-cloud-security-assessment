@@ -35,7 +35,7 @@ run_negative_case() {
         status=$?
     fi
 
-    printf '%s\\n' "$output"
+    printf '%s\n' "$output"
 
     if [[ "$status" -eq 0 ]]; then
         echo "FAIL: $scenario unexpectedly returned exit code 0." >&2
