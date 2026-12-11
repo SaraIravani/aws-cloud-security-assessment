@@ -134,3 +134,19 @@ CloudTrail Security Assessment, focusing on audit logging configuration, event v
 ---
 
 *This document describes the mock-only implementation and assessment methodology of the S3 security assessment module. Results apply only to the committed synthetic fixtures and do not establish the security posture of a real AWS environment.*
+
+
+## Negative-test coverage
+
+The S3 mock test suite also runs opt-in failure scenarios against the local mock CLI.
+The scenarios cover malformed JSON, valid JSON with required fields missing, and
+simulated API failures for both bucket inventory and an individual bucket encryption
+lookup. Each scenario must return a non-zero exit code, emit an error, and must not
+classify the affected encryption check as PASS.
+
+These scenarios are synthetic test fixtures. They do not call AWS and do not establish
+the behavior of a live AWS account. Run them through:
+
+```bash
+bash tests/s3-test.sh
+```
