@@ -33,10 +33,19 @@ echo
 echo "[1] TRAIL DISCOVERY"
 echo "Discovering CloudTrail trails..."
 
-aws cloudtrail list-trails \
+if ! aws cloudtrail list-trails \
     --region "$REGION" \
     --output json \
-    > "$OUTPUT_DIR/trails.json" || exit 1
+    > "$OUTPUT_DIR/trails.json"; then
+    echo "ERROR: CloudTrail trail discovery API call failed."
+    exit 1
+fi
+
+if ! jq -e 'type == "object" and (.Trails | type == "array")' \
+    "$OUTPUT_DIR/trails.json" >/dev/null 2>&1; then
+    echo "ERROR: CloudTrail trail discovery returned invalid or incomplete JSON (expected Trails array)."
+    exit 1
+fi
 
 
 # ==================================================
@@ -60,11 +69,28 @@ if [ "${#TRAIL_ARNS[@]}" -eq 0 ]; then
     exit 0
 fi
 
-aws cloudtrail describe-trails \
+if ! aws cloudtrail describe-trails \
     --trail-name-list "${TRAIL_ARNS[@]}" \
     --region "$REGION" \
     --output json \
-    > "$OUTPUT_DIR/trail-details.json" || exit 1
+    > "$OUTPUT_DIR/trail-details.json"; then
+    echo "ERROR: CloudTrail describe-trails API call failed."
+    exit 1
+fi
+
+if ! jq -e '
+    type == "object" and
+    (.trailList | type == "array") and
+    all(.trailList[];
+        (.Name | type == "string" and length > 0) and
+        (.TrailARN | type == "string" and length > 0) and
+        (.HomeRegion | type == "string" and length > 0) and
+        (.IsMultiRegionTrail | type == "boolean")
+    )
+' "$OUTPUT_DIR/trail-details.json" >/dev/null 2>&1; then
+    echo "ERROR: CloudTrail trail details returned invalid or incomplete JSON (required trailList fields are missing)."
+    exit 1
+fi
 
 echo "Trail configuration saved."
 
