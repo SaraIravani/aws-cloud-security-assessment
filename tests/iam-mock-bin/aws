@@ -7,11 +7,11 @@ COMMAND="$*"
 # Opt-in negative-test scenarios for inventory response validation.
 case "${IAM_MOCK_SCENARIO:-}:$COMMAND" in
     "malformed-users:iam list-users"*)
-        printf '%s\\n' '{"Users": [ invalid JSON'
+        printf '%s\n' '{"Users": [ invalid JSON'
         exit 0
         ;;
     "incomplete-users:iam list-users"*)
-        printf '%s\\n' '{"ResponseMetadata":{}}'
+        printf '%s\n' '{"ResponseMetadata":{}}'
         exit 0
         ;;
     "api-failure-users:iam list-users"*)
