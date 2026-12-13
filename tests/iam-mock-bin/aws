@@ -4,6 +4,22 @@ set -u
 
 COMMAND="$*"
 
+# Opt-in negative-test scenarios for inventory response validation.
+case "${IAM_MOCK_SCENARIO:-}:$COMMAND" in
+    "malformed-users:iam list-users"*)
+        printf '%s\\n' '{"Users": [ invalid JSON'
+        exit 0
+        ;;
+    "incomplete-users:iam list-users"*)
+        printf '%s\\n' '{"ResponseMetadata":{}}'
+        exit 0
+        ;;
+    "api-failure-users:iam list-users"*)
+        echo "AccessDenied: simulated IAM list-users failure" >&2
+        exit 254
+        ;;
+esac
+
 # Optional deterministic failure injection for testing collection error handling.
 if [[ -n "${IAM_MOCK_FAIL_MATCH:-}" && "$COMMAND" == *"$IAM_MOCK_FAIL_MATCH"* ]]; then
     echo "MOCK ERROR: injected failure for command: $COMMAND" >&2
