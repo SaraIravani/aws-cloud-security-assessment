@@ -38,17 +38,33 @@ capture() {
     if "$@" --output json > "$output_file" 2> "$error_file"; then
         # A successful CLI exit is not sufficient: retain evidence only when
         # the response is valid JSON that downstream jq checks can parse.
-        if jq -e . "$output_file" >/dev/null 2>&1; then
-            rm -f "$error_file"
-            echo "PASS: $label"
-            ((PASS_COUNT+=1))
-            return 0
+        if ! jq -e . "$output_file" >/dev/null 2>&1; then
+            echo "ERROR: $label returned invalid JSON"
+            printf '%s\n' "The command succeeded but its output was not valid JSON." > "$error_file"
+            ((ERROR_COUNT+=1))
+            return 1
         fi
 
-        echo "ERROR: $label returned invalid JSON"
-        printf '%s\n' "The command succeeded but its output was not valid JSON." > "$error_file"
-        ((ERROR_COUNT+=1))
-        return 1
+        local shape_filter=""
+        case "$label" in
+            "AWS Account Identity") shape_filter='type == "object" and (.Account | type == "string" and length > 0) and (.Arn | type == "string" and length > 0)' ;;
+            "IAM Account Summary") shape_filter='type == "object" and (.SummaryMap | type == "object")' ;;
+            "IAM Groups Inventory") shape_filter='type == "object" and (.Groups | type == "array")' ;;
+            "IAM Users Inventory") shape_filter='type == "object" and (.Users | type == "array")' ;;
+            "IAM Roles Inventory") shape_filter='type == "object" and (.Roles | type == "array")' ;;
+        esac
+
+        if [[ -n "$shape_filter" ]] && ! jq -e "$shape_filter" "$output_file" >/dev/null 2>&1; then
+            echo "ERROR: $label returned incomplete JSON (required response fields are missing)"
+            printf '%s\n' "The command succeeded but required response fields were missing or had invalid types." > "$error_file"
+            ((ERROR_COUNT+=1))
+            return 1
+        fi
+
+        rm -f "$error_file"
+        echo "PASS: $label"
+        ((PASS_COUNT+=1))
+        return 0
     else
         echo "ERROR: $label"
         ((ERROR_COUNT+=1))
