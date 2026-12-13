@@ -55,6 +55,23 @@ case "$S3_MOCK_SCENARIO:$COMMAND" in
         ;;
 esac
 
+# Opt-in CloudTrail negative-test scenarios. Kept separate from S3 scenarios
+# because this mock CLI is shared by both assessment test suites.
+case "${CT_MOCK_SCENARIO:-}:$COMMAND" in
+    "malformed-trails:cloudtrail list-trails"*)
+        printf '%s\\n' '{"Trails": [ invalid JSON'
+        exit 0
+        ;;
+    "incomplete-trails:cloudtrail list-trails"*)
+        printf '%s\\n' '{"ResponseMetadata":{}}'
+        exit 0
+        ;;
+    "api-failure-trails:cloudtrail list-trails"*)
+        echo "AccessDenied: simulated CloudTrail list-trails failure" >&2
+        exit 1
+        ;;
+esac
+
 case "$COMMAND" in
 
     "cloudtrail list-trails"*)
