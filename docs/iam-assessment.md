@@ -148,3 +148,16 @@ Not implemented:
 
 ---
 *Update this procedure whenever the assessment implementation changes.*
+
+
+## Negative Testing
+
+The IAM test suite includes opt-in deterministic mock failure scenarios for the user inventory API:
+
+| Scenario | Simulated response | Expected behavior |
+|---|---|---|
+| `malformed-users` | Successful CLI exit with malformed JSON | Collection reports an error and exits non-zero |
+| `incomplete-users` | Valid JSON without the required `Users` array | Collection reports an incomplete response and exits non-zero |
+| `api-failure-users` | Simulated API `AccessDenied` failure | Collection reports an API error and exits non-zero |
+
+The mock scenarios are enabled only by `IAM_MOCK_SCENARIO` during tests. Normal baseline responses remain unchanged. The baseline and negative tests use the local mock AWS CLI; no real AWS API calls are made.
