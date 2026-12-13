@@ -46,8 +46,8 @@ run_negative_case() {
     echo "PASS: CloudTrail negative scenario - $scenario"
 }
 
-run_negative_case "malformed-trails" "returned invalid or incomplete JSON"
-run_negative_case "incomplete-trails" "returned invalid or incomplete JSON"
+run_negative_case "malformed-trails" "returned invalid JSON"
+run_negative_case "incomplete-trails" "returned incomplete JSON"
 run_negative_case "api-failure-trails" "trail discovery API call failed"
 
 echo "PASS: CloudTrail baseline and three negative scenarios"
