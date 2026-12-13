@@ -59,11 +59,11 @@ esac
 # because this mock CLI is shared by both assessment test suites.
 case "${CT_MOCK_SCENARIO:-}:$COMMAND" in
     "malformed-trails:cloudtrail list-trails"*)
-        printf '%s\\n' '{"Trails": [ invalid JSON'
+        printf '%s\n' '{"Trails": [ invalid JSON'
         exit 0
         ;;
     "incomplete-trails:cloudtrail list-trails"*)
-        printf '%s\\n' '{"ResponseMetadata":{}}'
+        printf '%s\n' '{"ResponseMetadata":{}}'
         exit 0
         ;;
     "api-failure-trails:cloudtrail list-trails"*)
