@@ -143,4 +143,31 @@ grep -Fq "Collection completed with errors." error-run.log || {
     exit 1
 }
 
-echo "PASS: IAM syntax, mock collection, expected finding count, evidence files, JSON validity, and unsupported-command and error-exit handling"
+run_negative_case() {
+    local scenario="$1"
+    local expected="$2"
+    local case_dir="$TEMP_DIR/negative-$scenario"
+    mkdir -p "$case_dir"
+    (
+        cd "$case_dir"
+        if IAM_MOCK_SCENARIO="$scenario" \
+            PATH="$(dirname "$MOCK_AWS"):$PATH" \
+            bash "$ASSESSMENT_SCRIPT" > run.log 2>&1; then
+            cat run.log
+            echo "FAIL: IAM negative scenario '$scenario' unexpectedly succeeded" >&2
+            exit 1
+        fi
+        grep -Fq "$expected" run.log || {
+            cat run.log
+            echo "FAIL: IAM negative scenario '$scenario' did not report expected error" >&2
+            exit 1
+        }
+    )
+    echo "PASS: IAM negative scenario - $scenario"
+}
+
+run_negative_case "malformed-users" "IAM Users Inventory returned invalid JSON"
+run_negative_case "incomplete-users" "IAM Users Inventory returned incomplete JSON"
+run_negative_case "api-failure-users" "ERROR: IAM Users Inventory"
+
+echo "PASS: IAM syntax, baseline evidence, JSON validity, failure handling, and three negative scenarios"
