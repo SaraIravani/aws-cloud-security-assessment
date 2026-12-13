@@ -41,9 +41,14 @@ if ! aws cloudtrail list-trails \
     exit 1
 fi
 
+if ! jq -e . "$OUTPUT_DIR/trails.json" >/dev/null 2>&1; then
+    echo "ERROR: CloudTrail trail discovery returned invalid JSON."
+    exit 1
+fi
+
 if ! jq -e 'type == "object" and (.Trails | type == "array")' \
     "$OUTPUT_DIR/trails.json" >/dev/null 2>&1; then
-    echo "ERROR: CloudTrail trail discovery returned invalid or incomplete JSON (expected Trails array)."
+    echo "ERROR: CloudTrail trail discovery returned incomplete JSON (expected Trails array)."
     exit 1
 fi
 
