@@ -241,3 +241,16 @@ The CloudTrail assessment completed all 12 execution steps successfully.
 
 The implementation demonstrates automated CloudTrail security checks, S3 log storage inspection, evidence collection, and consolidated security reporting.
 
+
+
+## 10. Negative Testing
+
+The CloudTrail test suite includes opt-in deterministic failure scenarios for trail discovery:
+
+| Scenario | Simulated response | Expected behavior |
+|---|---|---|
+| `malformed-trails` | Successful CLI exit with malformed JSON | Assessment reports invalid JSON and exits non-zero |
+| `incomplete-trails` | Valid JSON without the required `Trails` array | Assessment reports an incomplete response and exits non-zero |
+| `api-failure-trails` | Simulated API `AccessDenied` failure | Assessment reports an API error and exits non-zero |
+
+Trail discovery and trail-detail responses are now schema-validated before downstream processing. The mock scenarios are enabled only by `CT_MOCK_SCENARIO`; they are isolated from the S3 negative-test scenarios that share the same mock CLI. All tests run locally against mock responses and do not call real AWS APIs.
