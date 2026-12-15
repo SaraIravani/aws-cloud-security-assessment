@@ -42,6 +42,8 @@ A technical reference or SOC 2 mapping does not, by itself, create a company pol
 
 **Important:** Collection success, valid JSON, or a passing test suite does not mean that the underlying AWS security control passed. Implementation status and assessment result are separate dimensions.
 
+The labels **PASS**, **FINDING**, **REVIEW**, **NOT ASSESSED**, and **ERROR** are workpaper-level results for an individual control based on the evidence and scope available at the assessment date. They are not SOC 2 opinions, attestations, certifications, or an overall statement that the organization is compliant or non-compliant.
+
 ### 2.3 Implementation-state definitions
 
 - **Collected:** The workflow retrieves the relevant configuration/evidence.
